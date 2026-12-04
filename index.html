@@ -18,7 +18,7 @@ let user=null,page='dashboard',formType='',scanStream=null,qrMachine='',techMach
 function save(){localStorage.setItem('dmms_admintech',JSON.stringify(db))}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function badge(s){return `<span class="tag ${String(s).replaceAll(' ','')}">${esc(s)}</span>`}
-function login(){let id=$('loginId').value.trim(),p=$('loginPass').value,u=db.users.find(x=>x.id===id&&x.password===p&&x.active);if(!u){alert('Invalid user ID or password, or account inactive.');return}user=u;$('loginScreen').classList.add('hidden');$('appShell').classList.remove('hidden');buildNav();go(user.role==='Admin'?'dashboard':'scanner')}
+function login(){let id=$('loginId').value.trim(),p=$('loginPass').value,u=db.users.find(x=>x.id===id&&x.password===p&&x.active);if(!u){alert('Invalid user ID or password, or account inactive.');return}user=u;$('loginScreen').classList.add('hidden');$('appShell').classList.remove('hidden');buildNav();go(user.role==='Admin'?'dashboard':'scanner');setTimeout(openMachineFromHash,150)}
 function logout(){stopScan();user=null;$('appShell').classList.add('hidden');$('loginScreen').classList.remove('hidden')}
 function buildNav(){let items=user.role==='Admin'?[['dashboard','Dashboard'],['users','User Access Management'],['machines','Machine Master & QR'],['breakdowns','Breakdown Management'],['pm','Preventive Maintenance'],['downtime','Downtime Management'],['reports','Reports & KPIs'],['scanner','QR Scanner'],['settings','Data / Backup']]:[['scanner','Scan Machine QR'],['myrecords','My Maintenance Records']];$('nav').innerHTML=items.map(([p,t])=>`<button data-page="${p}" onclick="go('${p}')">${t}</button>`).join('');$('roleTag').textContent=user.role.toUpperCase();$('userTag').textContent=user.name;$('sideUser').textContent=user.name+' · '+user.role}
 function go(p){page=p;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('side').classList.remove('open');render()}
@@ -68,11 +68,96 @@ function toggleUser(id){let u=db.users.find(x=>x.id===id);if(u.id==='admin'){ale
 function showQR(id){qrMachine=id;$('mtitle').textContent='Machine QR Label – '+id;$('mbody').innerHTML=`<div class="grid two"><div class="qrbox" id="qr"></div><div><b>${esc(db.machines.find(m=>m.id===id).name)}</b><p class="machineid">${esc(id)}</p><p class="muted">QR payload contains the machine ID. On scan, the application opens this machine's maintenance actions.</p><button class="out" onclick="printQR()">Print QR label</button></div></div>`;$('mfoot').classList.add('hidden');$('modal').classList.add('show');setTimeout(()=>{if(window.QRCode)new QRCode($('qr'),{text:location.href.split('#')[0]+'#machine='+id,width:150,height:150});else $('qr').textContent='QR library not loaded'},80)}
 function printQR(){let m=db.machines.find(x=>x.id===qrMachine),w=window.open('','_blank');w.document.write(`<html><body style="font-family:Arial;text-align:center;padding:25px"><h2>${esc(m.name)}</h2><h3>${esc(m.id)}</h3><div id="q"></div><p>${esc(m.dept)} · ${esc(m.location)}</p><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script><script>new QRCode(document.getElementById('q'),{text:${JSON.stringify(location.href.split('#')[0]+'#machine='+m.id)},width:180,height:180});setTimeout(()=>window.print(),500)<\/script></body></html>`);w.document.close()}
 function machineHistory(id){let b=db.breakdowns.filter(x=>x.machine===id),p=db.pms.filter(x=>x.machine===id);alert(id+'\\nBreakdowns: '+b.length+'\\nPM records: '+p.length)}
-function lookup(){let raw=$('scanInput').value.trim(),id=raw.includes('machine=')?decodeURIComponent(raw.split('machine=')[1].split('&')[0]):raw.split('/').pop(),m=db.machines.find(x=>x.id===id);if(!m){$('scanResult').innerHTML='<div class="notice bad">Machine not found. Check QR or ask Admin to register it.</div>';return}techMachine=id;$('scanResult').innerHTML=`<div class="notice good"><b>${esc(m.name)}</b><br>${esc(m.id)} · ${esc(m.dept)} · ${esc(m.location)}</div><div class="grid two" style="margin-top:12px"><button onclick="openForm('breakdown','${esc(id)}')">⚠ Report Breakdown</button><button onclick="openForm('pm','${esc(id)}')">✓ Complete PM</button></div><div class="muted" style="margin-top:10px">Select the maintenance activity to continue.</div>`}
-async function startScan(){stopScan();let st=$('cameraStatus'),box=$('videoBox');if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){st.textContent='Camera requires HTTPS or localhost. Open the GitHub Pages HTTPS URL.';return}try{let stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}});scanStream=stream;let v=document.createElement('video');v.autoplay=true;v.muted=true;v.playsInline=true;v.srcObject=stream;box.innerHTML='';box.appendChild(v);await v.play();st.textContent='Camera active. Hold QR steady.';let c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true});let stopped=false;async function loop(){if(stopped||!scanStream)return;if(v.readyState>=2&&typeof jsQR!=='undefined'){c.width=v.videoWidth;c.height=v.videoHeight;ctx.drawImage(v,0,0,c.width,c.height);let im=ctx.getImageData(0,0,c.width,c.height),code=jsQR(im.data,im.width,im.height);if(code){stopped=true;$('scanInput').value=code.data;stopScan();lookup();return}}requestAnimationFrame(loop)}requestAnimationFrame(loop)}catch(e){st.textContent='Camera error: '+e.message+' Check Chrome permission and close other camera apps.'}}
+function extractMachineId(raw){
+ raw=String(raw||'').trim();
+ if(!raw)return '';
+ try{
+   if(/^https?:\\/\\//i.test(raw)){
+     const u=new URL(raw);
+     const candidates=[u.searchParams.get('machine'),u.searchParams.get('machineId'),u.searchParams.get('id'),u.hash.replace(/^#\\/?/,'')];
+     for(let c of candidates){if(c){c=c.replace(/^machine=/,'').trim();if(c)return c;}}
+     return decodeURIComponent(u.pathname.split('/').filter(Boolean).pop()||'');
+   }
+ }catch(e){}
+ const hashMatch=raw.match(/(?:^|[#?&])machine(?:Id)?=([^&]+)/i);
+ if(hashMatch)return decodeURIComponent(hashMatch[1]);
+ return raw.replace(/^.*\\//,'').trim();
+}
+function lookup(){let raw=$('scanInput').value.trim(),id=extractMachineId(raw),m=db.machines.find(x=>x.id.toLowerCase()===id.toLowerCase());if(!m){$('scanResult').innerHTML='<div class="notice bad">Machine not found. Check QR or ask Admin to register it.</div>';return}techMachine=id;$('scanResult').innerHTML=`<div class="notice good"><b>${esc(m.name)}</b><br>${esc(m.id)} · ${esc(m.dept)} · ${esc(m.location)}</div><div class="grid two" style="margin-top:12px"><button onclick="openForm('breakdown','${esc(id)}')">⚠ Report Breakdown</button><button onclick="openForm('pm','${esc(id)}')">✓ Complete PM</button></div><div class="muted" style="margin-top:10px">Select the maintenance activity to continue.</div>`}
+async function startScan(){
+ stopScan();
+ const st=$('cameraStatus'),box=$('videoBox');
+ if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia){
+   st.textContent='Camera requires HTTPS or localhost. Open the GitHub Pages HTTPS URL.';return;
+ }
+ if(!window.jsQR && !('BarcodeDetector' in window)){
+   st.textContent='QR decoder libraries are unavailable. Check internet connection and reload the page.';return;
+ }
+ try{
+   const stream=await navigator.mediaDevices.getUserMedia({
+     audio:false,
+     video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}
+   });
+   scanStream=stream;
+   const video=document.createElement('video');
+   video.autoplay=true;video.muted=true;video.playsInline=true;video.setAttribute('playsinline','');
+   video.srcObject=stream;box.innerHTML='';box.appendChild(video);
+   await video.play();
+   let decoder=null;
+   if('BarcodeDetector' in window){
+     try{decoder=new BarcodeDetector({formats:['qr_code']});}catch(e){decoder=null;}
+   }
+   const canvas=document.createElement('canvas');
+   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+   let busy=false, lastDecode=0;
+   st.textContent='Camera active. QR decoder ready. Hold the QR flat, bright and fully inside the camera view.';
+   async function scanFrame(){
+     if(!scanStream)return;
+     if(video.readyState>=2 && !busy && Date.now()-lastDecode>180){
+       busy=true;lastDecode=Date.now();
+       try{
+         let decoded=null;
+         if(decoder){
+           try{
+             const found=await decoder.detect(video);
+             if(found && found.length) decoded=found[0].rawValue;
+           }catch(e){decoder=null;}
+         }
+         if(!decoded && window.jsQR){
+           canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+           ctx.drawImage(video,0,0,canvas.width,canvas.height);
+           const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
+           const result=window.jsQR(frame.data,frame.width,frame.height,{inversionAttempts:'attemptBoth'});
+           if(result)decoded=result.data;
+         }
+         if(decoded){
+           $('scanInput').value=decoded;
+           st.textContent='QR recognized. Looking up machine…';
+           stopScan();
+           lookup();
+           return;
+         }
+       }catch(e){st.textContent='Scanner running; unable to decode this frame. Move closer and keep the QR in focus.';}
+       finally{busy=false;}
+     }
+     if(scanStream)requestAnimationFrame(scanFrame);
+   }
+   requestAnimationFrame(scanFrame);
+ }catch(e){
+   st.textContent='Camera error: '+(e.name||'Error')+' – '+e.message+'. Check Chrome camera permission and close other camera apps.';
+ }
+}
 function stopScan(){if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}if($('videoBox'))$('videoBox').textContent='Camera stopped'}
 function exportCSV(k){let a=db[k]||[];if(!a.length){alert('No records');return}let keys=[...new Set(a.flatMap(x=>Object.keys(x)))],s=[keys.join(','),...a.map(o=>keys.map(k=>'"'+String(o[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');download(s,k+'.csv','text/csv')}
 function backup(){download(JSON.stringify(db,null,2),'dmms-backup.json','application/json')}function download(s,n,t){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([s],{type:t}));a.href=u;a.download=n;a.click();URL.revokeObjectURL(u)}
 function resetDemo(){if(confirm('Replace local data with demo data?')){db=structuredClone(seed);save();alert('Demo data reset');render()}}
-window.addEventListener('hashchange',()=>{if(location.hash.includes('machine=')){let id=decodeURIComponent(location.hash.split('machine=')[1]);if(user){go('scanner');setTimeout(()=>{$('scanInput').value=id;lookup()},100)}}});
+function openMachineFromHash(){
+ if(location.hash && user){
+   const id=extractMachineId(location.href);
+   if(id && db.machines.some(m=>m.id.toLowerCase()===id.toLowerCase())){
+     go('scanner');setTimeout(()=>{if($('scanInput')){$('scanInput').value=id;lookup()}},120);
+   }
+ }
+}
+window.addEventListener('hashchange',openMachineFromHash);
 </script></body></html>
