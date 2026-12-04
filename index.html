@@ -68,11 +68,11 @@ function resetDemoAccess(){
   $('loginError').textContent='Demo access restored. Admin: admin / Admin@123 · Technician: tech01 / Tech@123. Existing machine and maintenance records were preserved.';
 }
 function logout(){stopScan();user=null;$('appShell').classList.add('hidden');$('loginScreen').classList.remove('hidden')}
-function buildNav(){let items=user.role==='Admin'?[['dashboard','Dashboard'],['users','User Access Management'],['machines','Machine Master & QR'],['breakdowns','Breakdown Management'],['pm','Preventive Maintenance'],['downtime','Downtime Management'],['reports','Reports & KPIs'],['scanner','QR Scanner'],['settings','Data / Backup']]:[['scanner','Scan Machine QR'],['myrecords','My Maintenance Records']];$('nav').innerHTML=items.map(([p,t])=>`<button data-page="${p}" onclick="go('${p}')">${t}</button>`).join('');$('roleTag').textContent=user.role.toUpperCase();$('userTag').textContent=user.name;$('sideUser').textContent=user.name+' · '+user.role}
+function buildNav(){let items=user.role==='Admin'?[['dashboard','Maintenance Dashboard'],['reliability','Reliability Dashboard'],['users','User Access Management'],['machines','Machine Master & QR'],['breakdowns','Breakdown Management'],['pm','Preventive Maintenance'],['downtime','Downtime Management'],['reports','Reports & KPIs'],['scanner','QR Scanner'],['settings','Data / Backup']]:[['scanner','Scan Machine QR'],['myrecords','My Maintenance Records']];$('nav').innerHTML=items.map(([p,t])=>`<button data-page="${p}" onclick="go('${p}')">${t}</button>`).join('');$('roleTag').textContent=user.role.toUpperCase();$('userTag').textContent=user.name;$('sideUser').textContent=user.name+' · '+user.role}
 function go(p){page=p;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('side').classList.remove('open');render()}
 function stat(l,v,sub){return `<div class="card"><div class="klabel">${l}</div><div class="knum">${v}</div><div class="muted">${sub}</div></div>`}
 function machineOpts(selected=''){return db.machines.map(m=>`<option value="${esc(m.id)}" ${m.id===selected?'selected':''}>${esc(m.id)} — ${esc(m.name)}</option>`).join('')}
-function render(){let f={dashboard,machines,users,breakdowns,pm,downtime,reports,scanner,myrecords,settings}[page];if(f)f()}
+function render(){let f={dashboard,reliability:reliabilityDashboard,machines,users,breakdowns,pm,downtime,reports,scanner,myrecords,settings}[page];if(f)f()}
 function duration(a,b){if(!a||!b)return 0;return Math.max(0,(new Date(b)-new Date(a))/3600000)}
 function kpis(){let closed=db.breakdowns.filter(x=>x.repairStart&&x.repairEnd),mttr=closed.length?closed.reduce((s,x)=>s+duration(x.repairStart,x.repairEnd),0)/closed.length:0;let bdDown=db.breakdowns.reduce((s,x)=>s+duration(x.breakdownStart,x.machineRestored),0);let totalDowntime=db.downtimes.reduce((s,x)=>s+duration(x.start,x.end),0)+bdDown;let operating=db.breakdowns.reduce((s,x)=>s+Number(x.operatingHours||0),0);let mtbf=closed.length&&operating?operating/closed.length:0;return {mttr,mtbf,totalDowntime,operating,failures:db.breakdowns.length}}
 function dashKpi(label,value,note){return `<div class="dash-kpi"><div class="klabel">${label}</div><div class="knum">${value}</div><small>${note}</small></div>`}
@@ -95,7 +95,55 @@ function svgBars(items){
 }
 function dashboard(){
  if(user.role!=='Admin')return go('scanner');
- $('title').textContent='Maintenance Reliability Dashboard';
+ $('title').textContent='Maintenance Dashboard';
+ const k=kpis();
+ const open=db.breakdowns.filter(x=>x.status!=='Closed').length;
+ const closed=db.breakdowns.filter(x=>x.repairStart&&x.repairEnd).length;
+ const recent=[...db.breakdowns].sort((a,b)=>new Date(b.createdAt||b.breakdownStart||0)-new Date(a.createdAt||a.breakdownStart||0)).slice(0,5);
+ const pmDue=db.pms.filter(x=>String(x.status||'').toLowerCase()==='due').length;
+ const energyCount=db.energy.length;
+ $('content').innerHTML=`
+ <section class="dash-hero"><div><h1>Maintenance Performance</h1><p>Breakdown, PM and reliability overview</p><p style="margin-top:7px">Plant maintenance operations at a glance</p></div><div class="dash-actions"><button onclick="go('machines')">Machine Master</button><button onclick="exportAllExcel()">↓ Export Excel</button></div></section>
+ <div class="dash-kpis">
+ ${dashKpi('REGISTERED MACHINES',db.machines.length,'Equipment master')}
+ ${dashKpi('OPEN BREAKDOWNS',open,'Active tickets')}
+ ${dashKpi('AVERAGE MTTR',k.mttr.toFixed(2)+' h','Repair start to repair end')}
+ ${dashKpi('AVERAGE MTBF',k.mtbf?k.mtbf.toFixed(1)+' h':'—','Based on entered operating hours')}
+ ${dashKpi('TOTAL BREAKDOWN DOWNTIME',k.totalDowntime.toFixed(2)+' h','Breakdown-to-restoration + downtime logs')}
+ ${dashKpi('BREAKDOWN TICKETS',db.breakdowns.length,'All recorded breakdowns')}
+ ${dashKpi('OPERATING HOURS ENTERED',k.operating.toFixed(1)+' h','Technician-entered operating hours')}
+ ${dashKpi('PM ACTIVITIES',db.pms.length,'Recorded PM activities')}
+ </div>
+ <div class="dash-panels">
+  <div class="dash-panel"><h3>Maintenance Activities</h3><div class="sub">Quick access to daily maintenance operations</div>
+   <div class="grid two">
+    <div class="card"><b>Breakdown Management</b><p class="muted">Review open tickets, causes, repairs and restoration.</p><button onclick="go('breakdowns')">Open Breakdown Register</button></div>
+    <div class="card"><b>Preventive Maintenance</b><p class="muted">Review PM records and completed activities.</p><button onclick="go('pm')">Open PM Register</button></div>
+    <div class="card"><b>Downtime Management</b><p class="muted">Track planned and unplanned downtime entries.</p><button onclick="go('downtime')">Open Downtime Register</button></div>
+    <div class="card"><b>Energy Monitoring</b><p class="muted">${energyCount} energy records currently stored.</p><button onclick="exportAllExcel()">Export Energy Data</button></div>
+   </div>
+  </div>
+  <div class="dash-panel"><h3>Recent Breakdown Tickets</h3><div class="sub">Latest recorded maintenance events</div>
+   ${recent.length?`<table class="dash-table"><thead><tr><th>Machine</th><th>Problem</th><th>Status</th></tr></thead><tbody>${recent.map(x=>`<tr><td>${esc(x.machine||'—')}</td><td>${esc(x.problem||x.issue||'—')}</td><td>${esc(x.status||'Open')}</td></tr>`).join('')}</tbody></table>`:'<div class="muted" style="padding:24px 4px">No breakdown tickets recorded yet.</div>'}
+   <div style="margin-top:12px"><button class="alt" onclick="go('breakdowns')">View all breakdowns</button></div>
+  </div>
+ </div>
+ <div class="dash-bottom">
+  <div class="dash-panel"><h3>Maintenance Records</h3><div class="sub">Current data inventory</div><table class="dash-table"><tbody>
+   <tr><td>Machine master</td><td style="text-align:right"><b>${db.machines.length}</b></td></tr>
+   <tr><td>Breakdown records</td><td style="text-align:right"><b>${db.breakdowns.length}</b></td></tr>
+   <tr><td>PM records</td><td style="text-align:right"><b>${db.pms.length}</b></td></tr>
+   <tr><td>Downtime records</td><td style="text-align:right"><b>${db.downtimes.length}</b></td></tr>
+   <tr><td>Energy records</td><td style="text-align:right"><b>${energyCount}</b></td></tr>
+   <tr><td>Closed repairs</td><td style="text-align:right"><b>${closed}</b></td></tr>
+  </tbody></table></div>
+  <div class="dash-panel"><h3>Reliability Analysis</h3><div class="sub">Detailed performance trends and machine reliability indicators</div><p class="muted">View MTTR, MTBF, breakdown trends, machine-wise Pareto and breakdown cause analysis in a dedicated dashboard.</p><button onclick="go('reliability')">Open Reliability Dashboard</button></div>
+ </div>
+ <div class="dash-note"><b>Data note:</b> Dashboard values are calculated from records currently stored in this browser. Plant-wide consolidated reporting requires a shared central database.</div>`;
+}
+function reliabilityDashboard(){
+ if(user.role!=='Admin')return go('scanner');
+ $('title').textContent='Reliability Dashboard';
  const k=kpis(),closed=db.breakdowns.filter(x=>x.repairStart&&x.repairEnd).length;
  const pmCount=db.pms.length,pmOK=db.pms.filter(x=>String(x.checklist||'').toLowerCase()==='satisfactory').length;
  const pmRate=pmCount?pmOK/pmCount*100:0;
@@ -104,7 +152,7 @@ function dashboard(){
  const causes=Object.entries(db.breakdowns.reduce((a,x)=>{let c=x.causeOther||x.cause||'Not specified';a[c]=(a[c]||0)+1;return a},{})).sort((a,b)=>b[1]-a[1]).slice(0,5);
  const monthly=monthBuckets(),latest=monthly.reduce((a,b)=>a.count>=b.count?a:b,{m:'—',count:0});
  $('content').innerHTML=`
- <section class="dash-hero"><div><h1>HPDC Machine Maintenance Reliability</h1><p>Breakdown · Preventive Maintenance · Downtime · Energy · Machine performance</p><p style="margin-top:7px">Live summary from records currently stored in this browser</p></div><div class="dash-actions"><button onclick="exportAllExcel()">↓ Download All Data – Excel</button><button onclick="go('machines')">Machine Master</button></div></section>
+ <section class="dash-hero"><div><h1>Maintenance Reliability Analysis</h1><p>Breakdown · Preventive Maintenance · Downtime · Energy · Machine performance</p><p style="margin-top:7px">Live summary from records currently stored in this browser</p></div><div class="dash-actions"><button onclick="exportAllExcel()">↓ Download All Data – Excel</button><button onclick="go('machines')">Machine Master</button></div></section>
  <div class="dash-kpis">
  ${dashKpi('AVERAGE MTTR',k.mttr.toFixed(2)+' h','Repair start to repair end · '+closed+' completed repairs')}
  ${dashKpi('AVERAGE MTBF',k.mtbf?k.mtbf.toFixed(1)+' h':'—','Based on entered operating hours')}
