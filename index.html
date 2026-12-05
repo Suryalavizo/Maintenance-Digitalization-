@@ -100,7 +100,7 @@ function buildNav(){let items=user.role==='Admin'?[['dashboard','Maintenance Das
 function go(p){page=p;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('side').classList.remove('open');render()}
 function stat(l,v,sub){return `<div class="card"><div class="klabel">${l}</div><div class="knum">${v}</div><div class="muted">${sub}</div></div>`}
 function machineOpts(selected=''){return db.machines.map(m=>`<option value="${esc(m.id)}" ${m.id===selected?'selected':''}>${esc(m.id)} — ${esc(m.name)}</option>`).join('')}
-function render(){let f={dashboard,reliability:reliabilityDashboard,machines,users,breakdowns,pm,downtime,energyPage,reports,scanner,myrecords,settings}[page];if(f)f()}
+function render(){let f={dashboard,reliability:reliabilityDashboard,machines,users,breakdowns,pm,downtime,energy:energyPage,reports,scanner,myrecords,settings}[page];if(f)f()}
 function duration(a,b){if(!a||!b)return 0;return Math.max(0,(new Date(b)-new Date(a))/3600000)}
 function kpis(){let closed=db.breakdowns.filter(x=>x.repairStart&&x.repairEnd),mttr=closed.length?closed.reduce((s,x)=>s+duration(x.repairStart,x.repairEnd),0)/closed.length:0;let bdDown=db.breakdowns.reduce((s,x)=>s+duration(x.breakdownStart,x.machineRestored),0);let totalDowntime=db.downtimes.reduce((s,x)=>s+duration(x.start,x.end),0)+bdDown;let operating=db.breakdowns.reduce((s,x)=>s+Number(x.operatingHours||0),0);let mtbf=closed.length&&operating?operating/closed.length:0;return {mttr,mtbf,totalDowntime,operating,failures:db.breakdowns.length}}
 function dashKpi(label,value,note){return `<div class="dash-kpi"><div class="klabel">${label}</div><div class="knum">${value}</div><small>${note}</small></div>`}
