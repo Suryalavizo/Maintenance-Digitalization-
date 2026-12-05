@@ -104,7 +104,13 @@ async function persistCloudData(){
   rows.push({record_type:type,record_id:String(item.id),payload:item,created_by:cloudUser.id,updated_at:new Date().toISOString()});
  }));
  if(!rows.length)return;
- const {error}=await supabaseClient.from('dmms_records').upsert(rows,{onConflict:'record_type,record_id'});
+ // PostgreSQL cannot upsert the same conflict key twice in one statement.
+ // Older local caches or imported records can contain duplicate IDs, so
+ // collapse each (record_type, record_id) pair before sending the batch.
+ const uniqueRows=new Map();
+ rows.forEach(row=>uniqueRows.set(row.record_type+'\u0000'+row.record_id,row));
+ const deduplicatedRows=[...uniqueRows.values()];
+ const {error}=await supabaseClient.from('dmms_records').upsert(deduplicatedRows,{onConflict:'record_type,record_id'});
  if(error){alert('Cloud save failed: '+error.message);throw error}
 }
 
