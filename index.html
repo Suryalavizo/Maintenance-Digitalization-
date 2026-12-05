@@ -4,6 +4,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--navy:#142b49;--blue:#2463a6;--bg:#f3f6fa;--line:#dfe6ef;--muted:#64748b;--green:#15803d;--red:#b91c1c}
 *{box-sizing:border-box}body{margin:0;font:14px Arial,sans-serif;background:var(--bg);color:#1f2937}button,input,select,textarea{font:inherit}button{border:0;border-radius:8px;padding:10px 13px;background:var(--blue);color:#fff;cursor:pointer;font-weight:600}button.alt{background:#e9eff6;color:#24364b}button.out{background:#fff;color:var(--blue);border:1px solid #cbd8e7}.layout{display:flex;min-height:100vh}.side{width:235px;background:var(--navy);color:#fff;padding:18px 13px;position:fixed;inset:0 auto 0 0;overflow:auto;z-index:4}.logo{font-weight:bold;font-size:16px;padding:10px;border-bottom:1px solid #ffffff33;margin-bottom:14px}.logo small{display:block;color:#afc1d5;font-weight:normal;font-size:11px;margin-top:5px}.nav button{display:block;width:100%;text-align:left;background:transparent;color:#dce6f1;margin:3px 0}.nav button.active,.nav button:hover{background:#ffffff20;color:#fff}.main{margin-left:235px;width:calc(100% - 235px);min-width:0}.top{height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 22px;position:sticky;top:0;z-index:2}.content{padding:22px;max-width:1500px;margin:auto}.welcome{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.welcome h1{font-size:23px;margin:0 0 5px}.muted{color:var(--muted);font-size:12px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grid{display:grid;gap:13px}.kpis{grid-template-columns:repeat(4,1fr)}.two{grid-template-columns:1.2fr 1fr}.three{grid-template-columns:repeat(3,1fr)}.card{background:#fff;border:1px solid var(--line);border-radius:13px;padding:16px;box-shadow:0 4px 14px #10243b0a;min-width:0}.klabel{color:var(--muted);font-size:12px}.knum{font-size:26px;font-weight:bold;margin:11px 0 4px}.head{display:flex;justify-content:space-between;align-items:center;margin:18px 0 11px}.head h3{margin:0;font-size:16px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left}th{background:#f8fafc;color:#536276}.tag{display:inline-block;padding:4px 8px;border-radius:20px;font-size:10px;font-weight:bold;background:#e5eaf0;color:#475569}.Open,.Overdue{background:#fee2e2;color:#991b1b}.InProgress,.Pending{background:#fef3c7;color:#92400e}.Closed,.Completed,.Active{background:#dcfce7;color:#166534}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.toolbar input,.toolbar select,.field input,.field select,.field textarea{padding:10px;border:1px solid #cbd5e1;border-radius:8px;width:100%;background:#fff}.field{display:flex;flex-direction:column;gap:5px;margin-bottom:11px}.field label{font-size:12px;font-weight:bold;color:#475569}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.span{grid-column:1/-1}.modal{display:none;position:fixed;inset:0;background:#0f172a88;z-index:10;align-items:center;justify-content:center;padding:14px}.modal.show{display:flex}.modalbox{background:#fff;border-radius:14px;padding:20px;width:min(720px,100%);max-height:92vh;overflow:auto}.modalhead,.modalfoot{display:flex;justify-content:space-between;align-items:center;gap:8px}.modalfoot{justify-content:flex-end;margin-top:14px}.notice{padding:12px;border-radius:9px;background:#fff7e5;border:1px solid #f1dfb7;color:#80540b;font-size:12px;line-height:1.5}.good{background:#ecfdf3;border-color:#bbf7d0;color:#166534}.bad{background:#fff1f2;border-color:#fecdd3;color:#9f1239}.qrbox,.scanner{display:grid;place-items:center;padding:12px;min-height:180px;border:1px dashed #cbd5e1;border-radius:10px;background:#fff}.scanner{background:#101d2c;color:white;overflow:hidden}.scanner video{width:100%;max-height:270px}.machinegrid{grid-template-columns:repeat(3,1fr)}.machineid{color:var(--blue);font-weight:bold;font-size:12px}.hidden{display:none!important}.hamb{display:none}.loginwrap{min-height:100vh;display:grid;place-items:center;padding:20px}.login{width:min(420px,100%);background:#fff;border:1px solid var(--line);border-radius:16px;padding:25px;box-shadow:0 8px 30px #10243b14}.login h1{margin:0 0 5px}.login .field{margin-top:14px}.footer{font-size:11px;color:#94a3b8;margin-top:20px}@media(max-width:950px){.kpis{grid-template-columns:repeat(2,1fr)}.machinegrid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}@media(max-width:700px){.side{transform:translateX(-100%);z-index:5;transition:.2s}.side.open{transform:translateX(0)}.main{margin:0;width:100%}.hamb{display:inline-block}.top{padding:0 12px}.content{padding:15px 12px}.welcome{align-items:flex-start;flex-direction:column}.machinegrid,.three{grid-template-columns:1fr}.formgrid{grid-template-columns:1fr}.span{grid-column:auto}}
@@ -30,6 +31,11 @@
 <div id="appShell" class="layout hidden"><aside class="side" id="side"><div class="logo">MAINTENANCE 360<small>Digital Maintenance Management</small></div><div class="nav" id="nav"></div><div class="muted" style="color:#afc1d5;margin:20px 8px" id="sideUser"></div></aside><main class="main"><header class="top"><div class="row"><button class="hamb alt" onclick="$('side').classList.toggle('open')">☰</button><b id="title">Dashboard</b></div><div class="row"><span class="tag" id="roleTag">ADMIN</span><span class="muted" id="userTag"></span><button class="alt" onclick="logout()">Logout</button></div></header><div class="content" id="content"></div></main></div>
 <div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h3 id="mtitle">Record</h3><button class="alt" onclick="closeModal()">✕</button></div><div id="mbody"></div><div class="modalfoot" id="mfoot"><button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveForm()">Save</button></div></div></div>
 <script>
+const SUPABASE_URL='https://hmsitbnqyrvhgkojitsb.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_FmTkoarctwfr-UKa_pwdqQ_95U-laai';
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let cloudUser=null,cloudReady=false;
+const COLLECTIONS=['machines','breakdowns','pms','downtimes','energy','workorders'];
 const $=id=>document.getElementById(id),today=()=>new Date().toISOString().slice(0,10),nowLocal=()=>{let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)},uid=p=>p+'-'+Date.now().toString().slice(-7);
 const seed={users:[{id:'admin',name:'System Administrator',password:'Admin@123',role:'Admin',active:true},{id:'tech01',name:'Technician 01',password:'Tech@123',role:'Technician',active:true}],machines:[{id:'MCH-PDC-001',assetCode:'PDC-01',name:'PDC Machine 01',dept:'PDC',location:'PDC Shop Floor',make:'Demo Make',model:'Model A',serial:'DEMO-001',criticality:'High',status:'Active'},{id:'MCH-PDC-002',assetCode:'PDC-02',name:'PDC Machine 02',dept:'PDC',location:'PDC Shop Floor',make:'Demo Make',model:'Model B',serial:'DEMO-002',criticality:'Critical',status:'Active'},{id:'MCH-MSH-001',assetCode:'VMC-01',name:'VMC Machine 01',dept:'Machine Shop',location:'Machine Shop',make:'Demo Make',model:'VMC-01',serial:'DEMO-003',criticality:'High',status:'Active'}],breakdowns:[],pms:[],downtimes:[],energy:[],workorders:[]};
 let db;
@@ -42,32 +48,54 @@ seed.users.forEach(defaultUser=>{
 });
 db.users=db.users.filter(u=>u && typeof u==='object').map(u=>({...u,active:u.active!==false,role:u.role||'Technician'}));
 let user=null,page='dashboard',formType='',scanStream=null,qrMachine='',techMachine='';
-function save(){localStorage.setItem('dmms_admintech',JSON.stringify(db))}
+function save(){saveLocalCache();if(cloudUser&&cloudReady)persistCloudData().catch(e=>console.error(e))}
 
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function badge(s){return `<span class="tag ${String(s).replaceAll(' ','')}">${esc(s)}</span>`}
-function login(){
+async function login(){
  try{
-   const id=$('loginId').value.trim(),p=$('loginPass').value;
-   const u=(Array.isArray(db.users)?db.users:[]).find(x=>x && String(x.id)===id && String(x.password)===p && x.active!==false);
-   if(!u){$('loginError').textContent='Login not accepted. Check User ID/password, or use Reset demo access below.';return}
-   user=u;$('loginError').textContent='';
-   $('loginScreen').classList.add('hidden');$('appShell').classList.remove('hidden');
-   buildNav();go(user.role==='Admin'?'dashboard':'scanner');setTimeout(openMachineFromHash,150);
- }catch(e){$('loginError').textContent='Login could not start: '+e.message+'. Use Reset demo access below; your machine and maintenance records will be kept.';}
+  const id=$('loginId').value.trim(),p=$('loginPass').value;
+  if(!id||!p){$('loginError').textContent='Enter User ID and password.';return}
+  $('loginError').textContent='Connecting to shared database…';
+  const {data,error}=await supabaseClient.auth.signInWithPassword({email:id.toLowerCase()+'@dmms-login.com',password:p});
+  if(error)throw error; cloudUser=data.user;
+  const {data:profile,error:pe}=await supabaseClient.from('dmms_profiles').select('*').eq('user_id',cloudUser.id).single();
+  if(pe)throw new Error('Profile not found. Ask Admin to configure dmms_profiles.');
+  if(!profile.active)throw new Error('Account inactive. Contact Admin.');
+  user={id:profile.user_id_text,name:profile.full_name,role:profile.role,active:true,authId:cloudUser.id};
+  await loadCloudData();
+  $('loginError').textContent='';$('loginScreen').classList.add('hidden');$('appShell').classList.remove('hidden');
+  buildNav();go(user.role==='Admin'?'dashboard':'scanner');setTimeout(openMachineFromHash,150);
+ }catch(e){$('loginError').textContent='Login failed: '+(e.message||'Check credentials and setup.');try{await supabaseClient.auth.signOut()}catch(_){}cloudUser=null;user=null}
 }
-function resetDemoAccess(){
-  const defaults=seed.users;
-  defaults.forEach(d=>{
-    let existing=db.users.find(x=>x && x.id===d.id);
-    if(existing){existing.password=d.password;existing.role=d.role;existing.active=true;existing.name=d.name;}
-    else db.users.push({...d});
-  });
-  save();
-  $('loginId').value='admin';$('loginPass').value='Admin@123';
-  $('loginError').textContent='Demo access restored. Admin: admin / Admin@123 · Technician: tech01 / Tech@123. Existing machine and maintenance records were preserved.';
+async function loadCloudData(){
+ const {data,error}=await supabaseClient.from('dmms_records').select('record_type,record_id,payload');
+ if(error)throw error;
+ const grouped=Object.fromEntries(COLLECTIONS.map(k=>[k,[]]));
+ (data||[]).forEach(r=>{if(grouped[r.record_type])grouped[r.record_type].push(r.payload)});
+ if((data||[]).length){COLLECTIONS.forEach(k=>db[k]=grouped[k]);}
+ else if(user.role==='Admin'){await persistCloudData();}
+ cloudReady=true;saveLocalCache();
 }
-function logout(){stopScan();user=null;$('appShell').classList.add('hidden');$('loginScreen').classList.remove('hidden')}
+function saveLocalCache(){try{localStorage.setItem('dmms_admintech',JSON.stringify(db))}catch(e){}}
+async function persistCloudData(){
+ if(!cloudUser||!user)return;
+ const rows=[];
+ COLLECTIONS.forEach(type=>(db[type]||[]).forEach(item=>{
+  if(user.role==='Technician'){
+   const owned=item.createdBy===user.id||item.createdBy===cloudUser.id||item.completedBy===user.id||item.enteredBy===user.id;
+   if(!['breakdowns','pms','downtimes','energy'].includes(type)||!owned)return;
+  }
+  rows.push({record_type:type,record_id:String(item.id),payload:item,created_by:cloudUser.id,updated_at:new Date().toISOString()});
+ }));
+ if(!rows.length)return;
+ const {error}=await supabaseClient.from('dmms_records').upsert(rows,{onConflict:'record_type,record_id'});
+ if(error){alert('Cloud save failed: '+error.message);throw error}
+}
+
+function resetDemoAccess(){alert('Demo login is disabled. Create/reset accounts in Supabase Authentication.');}
+
+async function logout(){stopScan();try{await supabaseClient.auth.signOut()}catch(e){}cloudUser=null;cloudReady=false;user=null;$('appShell').classList.add('hidden');$('loginScreen').classList.remove('hidden')}
 function buildNav(){let items=user.role==='Admin'?[['dashboard','Maintenance Dashboard'],['reliability','Reliability Dashboard'],['users','User Access Management'],['machines','Machine Master & QR'],['breakdowns','Breakdown Management'],['pm','Preventive Maintenance'],['downtime','Downtime Management'],['energy','Energy Readings'],['reports','Reports & KPIs'],['scanner','QR Scanner'],['settings','Data / Backup']]:[['scanner','Scan Machine QR'],['myrecords','My Maintenance Records']];$('nav').innerHTML=items.map(([p,t])=>`<button data-page="${p}" onclick="go('${p}')">${t}</button>`).join('');$('roleTag').textContent=user.role.toUpperCase();$('userTag').textContent=user.name;$('sideUser').textContent=user.name+' · '+user.role}
 function go(p){page=p;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('side').classList.remove('open');render()}
 function stat(l,v,sub){return `<div class="card"><div class="klabel">${l}</div><div class="knum">${v}</div><div class="muted">${sub}</div></div>`}
@@ -139,7 +167,7 @@ function dashboard(){
   </tbody></table></div>
   <div class="dash-panel"><h3>Reliability Analysis</h3><div class="sub">Detailed performance trends and machine reliability indicators</div><p class="muted">View MTTR, MTBF, breakdown trends, machine-wise Pareto and breakdown cause analysis in a dedicated dashboard.</p><button onclick="go('reliability')">Open Reliability Dashboard</button></div>
  </div>
- <div class="dash-note"><b>Data note:</b> Dashboard values are calculated from records currently stored in this browser. Plant-wide consolidated reporting requires a shared central database.</div>`;
+ <div class="dash-note"><b>Data note:</b> Dashboard values are calculated from records synchronized with the central Supabase database.</div>`;
 }
 function reliabilityDashboard(){
  if(user.role!=='Admin')return go('scanner');
@@ -201,7 +229,7 @@ function removeMachine(id){
  db.machines=db.machines.filter(x=>x.id!==id);
  save();machines();
 }
-function users(){if(user.role!=='Admin')return go('scanner');$('title').textContent='User Access Management';$('content').innerHTML=`<div class="welcome"><div><h1>Admin & Technician Accounts</h1><div class="muted">Create and activate user accounts</div></div><button onclick="openForm('user')">+ Create User</button></div><div class="notice">Prototype only: passwords are stored in this browser and are not securely authenticated. Replace with server-side authentication before plant deployment.</div><div class="card tablewrap" style="margin-top:12px"><table><thead><tr><th>User ID</th><th>Name</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${db.users.map(u=>`<tr><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.role)}</td><td>${badge(u.active?'Active':'Inactive')}</td><td><button class="alt" onclick="toggleUser('${esc(u.id)}')">${u.active?'Deactivate':'Activate'}</button></td></tr>`).join('')}</tbody></table></div>`}
+function users(){if(user.role!=='Admin')return go('scanner');$('title').textContent='User Access Management';$('content').innerHTML=`<div class="welcome"><div><h1>Admin & Technician Accounts</h1><div class="muted">Create and activate user accounts</div></div><button class="alt" onclick="alert('Create accounts in Supabase Authentication, then add their dmms_profiles row. See README_SETUP.md.')">+ User Setup Guide</button></div><div class="notice">Accounts use Supabase Authentication. Create accounts in Supabase Auth and assign roles in dmms_profiles.</div><div class="card tablewrap" style="margin-top:12px"><table><thead><tr><th>User ID</th><th>Name</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${db.users.map(u=>`<tr><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.role)}</td><td>${badge(u.active?'Active':'Inactive')}</td><td><button class="alt" onclick="toggleUser('${esc(u.id)}')">${u.active?'Deactivate':'Activate'}</button></td></tr>`).join('')}</tbody></table></div>`}
 function breakdowns(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Breakdown Management';$('content').innerHTML=`<div class="welcome"><div><h1>Breakdown Register</h1><div class="muted">Issue, cause, repair timestamps and restoration time</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('breakdowns')">Export Breakdown Excel</button><button onclick="openForm('breakdown')">+ Report Breakdown</button></div></div><div class="card tablewrap"><table><thead><tr><th>Ticket</th><th>Machine</th><th>Problem</th><th>Cause</th><th>Breakdown Start</th><th>Repair Start</th><th>Repair End</th><th>Restored</th><th>MTTR (h)</th><th>Status</th><th>Update</th></tr></thead><tbody>${db.breakdowns.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.problem)} ${esc(x.problemOther||'')}</td><td>${esc(x.cause)} ${esc(x.causeOther||'')}</td><td>${esc(x.breakdownStart||'')}</td><td>${esc(x.repairStart||'')}</td><td>${esc(x.repairEnd||'')}</td><td>${esc(x.machineRestored||'')}</td><td>${x.repairStart&&x.repairEnd?duration(x.repairStart,x.repairEnd).toFixed(2):'—'}</td><td>${badge(x.status)}</td><td><button class="alt" onclick="editRepair('${esc(x.id)}')">Update</button></td></tr>`).join('')}</tbody></table>${db.breakdowns.length?'':'<div class="muted" style="padding:20px">No breakdown records yet.</div>'}</div>`}
 function pm(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Preventive Maintenance';$('content').innerHTML=`<div class="welcome"><div><h1>PM Register</h1><div class="muted">Schedules and technician checklist completion</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('pms')">Export PM Excel</button><button onclick="openForm('pm')">+ Create PM Schedule</button></div></div><div class="card tablewrap"><table><thead><tr><th>PM ID</th><th>Machine</th><th>Task</th><th>Frequency</th><th>Due</th><th>Assigned</th><th>Status</th><th>Completed by</th></tr></thead><tbody>${db.pms.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.task)}</td><td>${esc(x.frequency)}</td><td>${esc(x.due)}</td><td>${esc(x.assigned)}</td><td>${badge(x.status)}</td><td>${esc(x.completedBy||'')}</td></tr>`).join('')}</tbody></table></div>`}
 function downtime(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Downtime Register';$('content').innerHTML=`<div class="welcome"><div><h1>Downtime Register</h1><div class="muted">Machine stop and restoration events</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('downtimes')">Export Downtime Excel</button><button onclick="openForm('downtime')">+ Add Downtime</button></div></div><div class="card tablewrap"><table><thead><tr><th>ID</th><th>Machine</th><th>Category</th><th>Start</th><th>End</th><th>Duration (h)</th><th>Reason</th></tr></thead><tbody>${db.downtimes.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.category)}</td><td>${esc(x.start)}</td><td>${esc(x.end||'')}</td><td>${duration(x.start,x.end).toFixed(2)}</td><td>${esc(x.reason)}</td></tr>`).join('')}</tbody></table></div>`}
@@ -372,7 +400,7 @@ function exportEnergyExcel(){
 }
 function scanner(){ $('title').textContent='QR Machine Scan';$('content').innerHTML=`<div class="welcome"><div><h1>Scan Machine QR</h1><div class="muted">Scan the equipment label or enter its unique machine ID</div></div></div><div class="grid two"><div class="card"><h3>Camera scanner</h3><div class="scanner" id="videoBox">Camera preview</div><div class="row" style="margin-top:10px"><button onclick="startScan()">Start Camera</button><button class="alt" onclick="stopScan()">Stop</button></div><p class="muted" id="cameraStatus">Requires HTTPS/localhost and camera permission.</p></div><div class="card"><h3>Manual machine lookup</h3><div class="field"><label>Machine ID or QR URL</label><input id="scanInput" placeholder="MCH-PDC-001"></div><button onclick="lookup()">Find Machine</button><div id="scanResult" style="margin-top:14px"></div></div></div>`}
 function myrecords(){ $('title').textContent='My Maintenance Records';let bs=db.breakdowns.filter(x=>x.createdBy===user.id),ps=db.pms.filter(x=>x.completedBy===user.id);$('content').innerHTML=`<div class="welcome"><div><h1>My Maintenance Records</h1><div class="muted">Entries recorded by ${esc(user.name)}</div></div><button onclick="go('scanner')">Scan another machine</button></div><div class="card"><h3>My Breakdown Reports (${bs.length})</h3><div class="tablewrap"><table><thead><tr><th>Ticket</th><th>Machine</th><th>Problem</th><th>Status</th><th>Update</th></tr></thead><tbody>${bs.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.problem)}</td><td>${badge(x.status)}</td><td><button class="alt" onclick="editRepair('${esc(x.id)}')">Update repair</button></td></tr>`).join('')}</tbody></table></div><h3>My PM Completions (${ps.length})</h3><div class="tablewrap"><table><thead><tr><th>PM</th><th>Machine</th><th>Task</th><th>Completed</th></tr></thead><tbody>${ps.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.task)}</td><td>${esc(x.completedAt||'')}</td></tr>`).join('')}</tbody></table></div></div>`}
-function settings(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Data & Backup';$('content').innerHTML=`<div class="card"><h3>Backup and Restore</h3><p class="muted">Download local prototype data as JSON. Data remains in this browser only.</p><button onclick="backup()">Download JSON Backup</button> <button onclick="exportAllExcel()">Download All Data – Excel</button> <button class="alt" onclick="resetDemo()">Reset Demo</button></div><div class="notice" style="margin-top:14px">Production deployment requires secure server authentication, central database, audit log, role-based access and IT/OT approval.</div>`}
+function settings(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Data & Backup';$('content').innerHTML=`<div class="card"><h3>Backup and Restore</h3><p class="muted">Download a backup of the currently synchronized central database records.</p><button onclick="backup()">Download JSON Backup</button> <button onclick="exportAllExcel()">Download All Data – Excel</button> <button class="alt" onclick="resetDemo()">Reset Demo</button></div><div class="notice" style="margin-top:14px">Cloud synchronization is enabled. Validate access policies and roles with your IT team before plant-wide deployment.</div>`}
 function openForm(t,machineId=''){formType=t;let defs={
 user:['Create User',[['id','User ID','text',''],['name','Employee Name','text',''],['password','Temporary Password','text',''],['role','Role','select','Technician|Admin']]],
 machine:['Register Machine',[['id','Unique Machine ID','text',''],['assetCode','Plant QR / Asset Code (e.g. PDC-01)','text',''],['name','Machine Name','text',''],['dept','Department','select','PDC|Machine Shop|Tool Room|Paint Shop|Quality|Utilities|Assembly|Other'],['location','Location / Line','text',''],['make','Make','text',''],['model','Model','text',''],['serial','Serial Number','text',''],['criticality','Criticality','select','Critical|High|Medium|Low'],['energyEnabled','Enable daily energy readings?','select','No|Yes'],['energyUnit','Energy reading unit','select','kWh|MWh|GWh|kW|MW|GW']]],
@@ -386,7 +414,7 @@ function saveForm(){let f=$('entryForm');if(!f.reportValidity())return;let o=Obj
 if(formType==='machine'){if(db.machines.some(x=>x.id===o.id)){alert('Machine ID already exists');return}o.status='Active';o.energyEnabled=o.energyEnabled==='Yes';o.pmCheckpoints=[];db.machines.push(o)}
 if(formType==='breakdown'){o.id=uid('BD');o.status='Open';o.createdBy=user.id;o.createdAt=new Date().toISOString();if(o.repairEnd)o.status='In Progress';db.breakdowns.push(o)}
 if(formType==='pm'){o.id=uid('PM');o.status='Completed';o.completedBy=user.id;o.completedAt=new Date().toISOString();db.pms.push(o)}
-if(formType==='downtime'){o.id=uid('DT');db.downtimes.push(o)}
+if(formType==='downtime'){o.id=uid('DT');o.createdBy=user.id;db.downtimes.push(o)}
 save();closeModal();if(user.role==='Technician')go('myrecords');else render()}
 
 function editRepair(id){
@@ -555,7 +583,7 @@ function exportAllExcel(){
 }
 function exportCSV(k){let a=db[k]||[];if(!a.length){alert('No records');return}let keys=[...new Set(a.flatMap(x=>Object.keys(x)))],s=[keys.join(','),...a.map(o=>keys.map(k=>'"'+String(o[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');download(s,k+'.csv','text/csv')}
 function backup(){download(JSON.stringify(db,null,2),'dmms-backup.json','application/json')}function download(s,n,t){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([s],{type:t}));a.href=u;a.download=n;a.click();URL.revokeObjectURL(u)}
-function resetDemo(){if(confirm('Replace local data with demo data?')){db=structuredClone(seed);save();alert('Demo data reset');render()}}
+function resetDemo(){alert('Demo reset is disabled in cloud mode to protect shared plant records.');}
 function openMachineFromHash(){
  if(location.hash && user){
    const id=extractMachineId(location.href);
