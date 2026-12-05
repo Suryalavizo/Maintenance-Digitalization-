@@ -25,7 +25,7 @@
 .dash-progress{height:7px;background:#e8eef4;border-radius:8px;overflow:hidden;min-width:70px}.dash-progress span{display:block;height:100%;background:#17849a}
 .dash-note{background:#f0f7fb;border:1px solid #d7eaf3;border-radius:10px;padding:11px;color:#49677c;font-size:11px;margin-top:13px}
 @media(max-width:900px){.dash-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dash-panels,.dash-bottom{grid-template-columns:1fr}.dash-hero{align-items:flex-start;flex-direction:column}}
-</style></head><body>
+.danger{background:#b42318;color:#fff;border:0}.danger:hover{background:#912018}</style></head><body>
 <div id="loginScreen" class="loginwrap"><div class="login"><div class="logo" style="color:#142b49;border-color:#dfe6ef">MAINTENANCE 360<small style="color:#64748b">Digital Maintenance Management System</small></div><h1>Sign in</h1><div class="muted">Prototype access · choose a demo account</div><div class="field"><label>User ID</label><input id="loginId" value="admin"></div><div class="field"><label>Password</label><input id="loginPass" type="password" value="Admin@123"></div><button style="width:100%;margin-top:8px" onclick="login()">Login</button><div id="loginError" class="notice bad" style="display:block;margin-top:10px;min-height:0"></div><button class="alt" style="width:100%;margin-top:8px" onclick="resetDemoAccess()">Reset demo access (keeps machine records)</button><div class="notice" style="margin-top:14px">Demo Admin: <b>admin / Admin@123</b><br>Demo Technician: <b>tech01 / Tech@123</b></div></div></div>
 <div id="appShell" class="layout hidden"><aside class="side" id="side"><div class="logo">MAINTENANCE 360<small>Digital Maintenance Management</small></div><div class="nav" id="nav"></div><div class="muted" style="color:#afc1d5;margin:20px 8px" id="sideUser"></div></aside><main class="main"><header class="top"><div class="row"><button class="hamb alt" onclick="$('side').classList.toggle('open')">☰</button><b id="title">Dashboard</b></div><div class="row"><span class="tag" id="roleTag">ADMIN</span><span class="muted" id="userTag"></span><button class="alt" onclick="logout()">Logout</button></div></header><div class="content" id="content"></div></main></div>
 <div class="modal" id="modal"><div class="modalbox"><div class="modalhead"><h3 id="mtitle">Record</h3><button class="alt" onclick="closeModal()">✕</button></div><div id="mbody"></div><div class="modalfoot" id="mfoot"><button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveForm()">Save</button></div></div></div>
@@ -68,11 +68,11 @@ function resetDemoAccess(){
   $('loginError').textContent='Demo access restored. Admin: admin / Admin@123 · Technician: tech01 / Tech@123. Existing machine and maintenance records were preserved.';
 }
 function logout(){stopScan();user=null;$('appShell').classList.add('hidden');$('loginScreen').classList.remove('hidden')}
-function buildNav(){let items=user.role==='Admin'?[['dashboard','Maintenance Dashboard'],['reliability','Reliability Dashboard'],['users','User Access Management'],['machines','Machine Master & QR'],['breakdowns','Breakdown Management'],['pm','Preventive Maintenance'],['downtime','Downtime Management'],['reports','Reports & KPIs'],['scanner','QR Scanner'],['settings','Data / Backup']]:[['scanner','Scan Machine QR'],['myrecords','My Maintenance Records']];$('nav').innerHTML=items.map(([p,t])=>`<button data-page="${p}" onclick="go('${p}')">${t}</button>`).join('');$('roleTag').textContent=user.role.toUpperCase();$('userTag').textContent=user.name;$('sideUser').textContent=user.name+' · '+user.role}
+function buildNav(){let items=user.role==='Admin'?[['dashboard','Maintenance Dashboard'],['reliability','Reliability Dashboard'],['users','User Access Management'],['machines','Machine Master & QR'],['breakdowns','Breakdown Management'],['pm','Preventive Maintenance'],['downtime','Downtime Management'],['energy','Energy Readings'],['reports','Reports & KPIs'],['scanner','QR Scanner'],['settings','Data / Backup']]:[['scanner','Scan Machine QR'],['myrecords','My Maintenance Records']];$('nav').innerHTML=items.map(([p,t])=>`<button data-page="${p}" onclick="go('${p}')">${t}</button>`).join('');$('roleTag').textContent=user.role.toUpperCase();$('userTag').textContent=user.name;$('sideUser').textContent=user.name+' · '+user.role}
 function go(p){page=p;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('side').classList.remove('open');render()}
 function stat(l,v,sub){return `<div class="card"><div class="klabel">${l}</div><div class="knum">${v}</div><div class="muted">${sub}</div></div>`}
 function machineOpts(selected=''){return db.machines.map(m=>`<option value="${esc(m.id)}" ${m.id===selected?'selected':''}>${esc(m.id)} — ${esc(m.name)}</option>`).join('')}
-function render(){let f={dashboard,reliability:reliabilityDashboard,machines,users,breakdowns,pm,downtime,reports,scanner,myrecords,settings}[page];if(f)f()}
+function render(){let f={dashboard,reliability:reliabilityDashboard,machines,users,breakdowns,pm,downtime,energyPage,reports,scanner,myrecords,settings}[page];if(f)f()}
 function duration(a,b){if(!a||!b)return 0;return Math.max(0,(new Date(b)-new Date(a))/3600000)}
 function kpis(){let closed=db.breakdowns.filter(x=>x.repairStart&&x.repairEnd),mttr=closed.length?closed.reduce((s,x)=>s+duration(x.repairStart,x.repairEnd),0)/closed.length:0;let bdDown=db.breakdowns.reduce((s,x)=>s+duration(x.breakdownStart,x.machineRestored),0);let totalDowntime=db.downtimes.reduce((s,x)=>s+duration(x.start,x.end),0)+bdDown;let operating=db.breakdowns.reduce((s,x)=>s+Number(x.operatingHours||0),0);let mtbf=closed.length&&operating?operating/closed.length:0;return {mttr,mtbf,totalDowntime,operating,failures:db.breakdowns.length}}
 function dashKpi(label,value,note){return `<div class="dash-kpi"><div class="klabel">${label}</div><div class="knum">${value}</div><small>${note}</small></div>`}
@@ -180,18 +180,127 @@ function reliabilityDashboard(){
  </div>
  <div class="dash-note"><b>KPI notes:</b> MTTR uses repair start/end timestamps. MTBF uses technician-entered operating hours. Availability and PM adherence need planned production hours and a defined PM schedule respectively; they are not estimated from incomplete data.</div>`;
 }
-function machines(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Machine Master & QR';$('content').innerHTML=`<div class="welcome"><div><h1>Machine Master</h1><div class="muted">Unique machine identity and QR labels</div></div><button onclick="openForm('machine')">+ Add Machine</button></div><div class="grid machinegrid">${db.machines.map(m=>`<div class="card"><div class="machineid">${esc(m.id)} · ${esc(m.assetCode||"No QR code")}</div><h3>${esc(m.name)}</h3><div class="muted">${esc(m.dept)} · ${esc(m.location)}<br>${esc(m.make)} ${esc(m.model)} · ${esc(m.criticality)} criticality</div><div class="row" style="margin-top:12px"><button class="out" onclick="showQR('${esc(m.id)}')">Generate QR</button><button class="alt" onclick="machineHistory('${esc(m.id)}')">History</button></div></div>`).join('')}</div>`}
+function machines(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Machine Master & QR';$('content').innerHTML=`<div class="welcome"><div><h1>Machine Master</h1><div class="muted">Unique machine identity and QR labels</div></div><button onclick="openForm('machine')">+ Add Machine</button></div><div class="grid machinegrid">${db.machines.map(m=>`<div class="card"><div class="machineid">${esc(m.id)} · ${esc(m.assetCode||"No QR code")}</div><h3>${esc(m.name)}</h3><div class="muted">${esc(m.dept)} · ${esc(m.location)}<br>${esc(m.make)} ${esc(m.model)} · ${esc(m.criticality)} criticality<br>Status: ${esc(m.status||'Active')}</div><div class="row" style="margin-top:12px"><button class="out" onclick="showQR('${esc(m.id)}')">Generate QR</button><button class="alt" onclick="machineHistory('${esc(m.id)}')">History</button><button class="alt" onclick="openMachineSetup('${esc(m.id)}')">PM / Energy Setup</button><button class="danger" onclick="removeMachine('${esc(m.id)}')">Remove</button></div></div>`).join('')}</div>`}
+function removeMachine(id){
+ if(user.role!=='Admin'){alert('Only Admin can remove a machine.');return}
+ const m=db.machines.find(x=>x.id===id);if(!m)return;
+ const linked=[
+  ...(db.breakdowns||[]).filter(x=>x.machine===id).map(x=>'Breakdown '+(x.id||'')),
+  ...(db.pms||[]).filter(x=>x.machine===id).map(x=>'PM '+(x.id||'')),
+  ...(db.downtimes||[]).filter(x=>x.machine===id).map(x=>'Downtime '+(x.id||'')),
+  ...(db.energy||[]).filter(x=>x.machine===id).map(x=>'Energy '+(x.id||'')),
+  ...(db.workorders||[]).filter(x=>x.machine===id).map(x=>'Work order '+(x.id||''))
+ ];
+ if(linked.length){
+  if(!confirm('This machine has '+linked.length+' linked maintenance record(s). To preserve history and reports, it cannot be permanently deleted. Mark it INACTIVE instead?'))return;
+  m.status='Inactive';save();machines();
+  alert('Machine marked Inactive. Its QR and historical records are retained.');
+  return;
+ }
+ if(!confirm('Permanently remove '+m.id+' — '+m.name+' from Machine Master? This cannot be undone.'))return;
+ db.machines=db.machines.filter(x=>x.id!==id);
+ save();machines();
+}
 function users(){if(user.role!=='Admin')return go('scanner');$('title').textContent='User Access Management';$('content').innerHTML=`<div class="welcome"><div><h1>Admin & Technician Accounts</h1><div class="muted">Create and activate user accounts</div></div><button onclick="openForm('user')">+ Create User</button></div><div class="notice">Prototype only: passwords are stored in this browser and are not securely authenticated. Replace with server-side authentication before plant deployment.</div><div class="card tablewrap" style="margin-top:12px"><table><thead><tr><th>User ID</th><th>Name</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody>${db.users.map(u=>`<tr><td>${esc(u.id)}</td><td>${esc(u.name)}</td><td>${esc(u.role)}</td><td>${badge(u.active?'Active':'Inactive')}</td><td><button class="alt" onclick="toggleUser('${esc(u.id)}')">${u.active?'Deactivate':'Activate'}</button></td></tr>`).join('')}</tbody></table></div>`}
 function breakdowns(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Breakdown Management';$('content').innerHTML=`<div class="welcome"><div><h1>Breakdown Register</h1><div class="muted">Issue, cause, repair timestamps and restoration time</div></div><button onclick="openForm('breakdown')">+ Report Breakdown</button></div><div class="card tablewrap"><table><thead><tr><th>Ticket</th><th>Machine</th><th>Problem</th><th>Cause</th><th>Breakdown Start</th><th>Repair Start</th><th>Repair End</th><th>Restored</th><th>MTTR (h)</th><th>Status</th><th>Update</th></tr></thead><tbody>${db.breakdowns.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.problem)} ${esc(x.problemOther||'')}</td><td>${esc(x.cause)} ${esc(x.causeOther||'')}</td><td>${esc(x.breakdownStart||'')}</td><td>${esc(x.repairStart||'')}</td><td>${esc(x.repairEnd||'')}</td><td>${esc(x.machineRestored||'')}</td><td>${x.repairStart&&x.repairEnd?duration(x.repairStart,x.repairEnd).toFixed(2):'—'}</td><td>${badge(x.status)}</td><td><button class="alt" onclick="editRepair('${esc(x.id)}')">Update</button></td></tr>`).join('')}</tbody></table>${db.breakdowns.length?'':'<div class="muted" style="padding:20px">No breakdown records yet.</div>'}</div>`}
 function pm(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Preventive Maintenance';$('content').innerHTML=`<div class="welcome"><div><h1>PM Register</h1><div class="muted">Schedules and technician checklist completion</div></div><button onclick="openForm('pm')">+ Create PM Schedule</button></div><div class="card tablewrap"><table><thead><tr><th>PM ID</th><th>Machine</th><th>Task</th><th>Frequency</th><th>Due</th><th>Assigned</th><th>Status</th><th>Completed by</th></tr></thead><tbody>${db.pms.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.task)}</td><td>${esc(x.frequency)}</td><td>${esc(x.due)}</td><td>${esc(x.assigned)}</td><td>${badge(x.status)}</td><td>${esc(x.completedBy||'')}</td></tr>`).join('')}</tbody></table></div>`}
 function downtime(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Downtime Register';$('content').innerHTML=`<div class="welcome"><div><h1>Downtime Register</h1><div class="muted">Machine stop and restoration events</div></div><button onclick="openForm('downtime')">+ Add Downtime</button></div><div class="card tablewrap"><table><thead><tr><th>ID</th><th>Machine</th><th>Category</th><th>Start</th><th>End</th><th>Duration (h)</th><th>Reason</th></tr></thead><tbody>${db.downtimes.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.category)}</td><td>${esc(x.start)}</td><td>${esc(x.end||'')}</td><td>${duration(x.start,x.end).toFixed(2)}</td><td>${esc(x.reason)}</td></tr>`).join('')}</tbody></table></div>`}
 function reports(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Reports & KPIs';let k=kpis();$('content').innerHTML=`<div class="welcome"><div><h1>Reliability Reports</h1><div class="muted">Calculated from recorded maintenance events</div></div><button onclick="exportAllExcel()">↓ Export All Data to Excel</button></div><div class="grid three">${stat('MTTR',k.mttr.toFixed(2)+' h','Average completed repair duration')}${stat('MTBF',k.mtbf?k.mtbf.toFixed(2)+' h':'Not enough data','Average operating hours between failures')}${stat('Downtime',k.totalDowntime.toFixed(2)+' h','Breakdown downtime plus downtime register')}</div><div class="notice" style="margin-top:14px">MTBF requires valid operating-hour data for each failure interval. Availability requires planned production hours. PM adherence requires scheduled PM due records.</div><div class="card" style="margin-top:14px"><h3>Complete Excel export</h3><p class="muted">One workbook with separate sheets for KPI Summary, Machine Master, Breakdowns, PM Activities, Downtime, Energy and User Accounts.</p><button onclick="exportAllExcel()">Download complete maintenance workbook (.xlsx)</button></div>`}
+
+function openMachineSetup(id){
+ if(user.role!=='Admin')return;
+ const m=db.machines.find(x=>x.id===id);if(!m)return;
+ $('mtitle').textContent='PM & Energy Setup – '+m.id;
+ const cps=(m.pmCheckpoints||[]).join('\n');
+ $('mbody').innerHTML=`<form id="machineSetupForm">
+ <div class="field"><label>PM checkpoints (one checkpoint per line)</label><textarea name="checkpoints" rows="8" placeholder="Check hydraulic oil level&#10;Inspect oil leakage&#10;Check safety interlocks&#10;Inspect cooling water flow">${esc(cps)}</textarea></div>
+ <div class="field"><label><input type="checkbox" name="energyEnabled" ${m.energyEnabled?'checked':''}> Enable daily energy readings for this machine</label></div>
+ <div class="field"><label>Reading unit</label><select name="energyUnit">${['kWh','MWh','GWh','kW','MW','GW'].map(u=>`<option ${m.energyUnit===u?'selected':''}>${u}</option>`).join('')}</select></div>
+ <p class="muted">Technicians will see the configured PM checklist after scanning this machine. Energy entry will appear only when enabled.</p>
+ </form>`;
+ $('mfoot').classList.remove('hidden');
+ $('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveMachineSetup('${esc(id)}')">Save Setup</button>`;
+ $('modal').classList.add('show');
+}
+function saveMachineSetup(id){
+ const m=db.machines.find(x=>x.id===id),f=$('machineSetupForm');if(!m||!f)return;
+ const d=new FormData(f);
+ m.pmCheckpoints=String(d.get('checkpoints')||'').split('\n').map(x=>x.trim()).filter(Boolean);
+ m.energyEnabled=f.elements.energyEnabled.checked;
+ m.energyUnit=String(d.get('energyUnit')||'kWh');
+ save();closeModal();machines();
+}
+function openPMChecklist(machineId){
+ const m=db.machines.find(x=>x.id===machineId);if(!m)return;
+ const cps=m.pmCheckpoints||[];
+ if(!cps.length){openForm('pm',machineId);return}
+ $('mtitle').textContent='PM Checklist – '+m.name;
+ $('mbody').innerHTML=`<form id="technicianPMForm">
+ <input type="hidden" name="machine" value="${esc(machineId)}">
+ <div class="notice good">Complete every configured checkpoint. Select the result and add observations where needed.</div>
+ ${cps.map((cp,i)=>`<div class="card" style="margin:9px 0;padding:12px"><label><b>${i+1}. ${esc(cp)}</b></label><select name="cp_${i}" required><option value="">Select result</option><option>OK</option><option>Not OK</option><option>Not Applicable</option></select><input name="obs_${i}" placeholder="Observation / remarks (optional)" style="margin-top:7px"></div>`).join('')}
+ <div class="field"><label>PM start time</label><input name="pmStart" type="datetime-local" value="${nowLocal()}" required></div>
+ <div class="field"><label>PM end time</label><input name="pmEnd" type="datetime-local" value="${nowLocal()}" required></div>
+ <div class="field"><label>Overall remarks</label><textarea name="remarks"></textarea></div>
+ </form>`;
+ $('mfoot').classList.remove('hidden');
+ $('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveTechnicianPM('${esc(machineId)}')">Submit PM</button>`;
+ $('modal').classList.add('show');
+}
+function saveTechnicianPM(machineId){
+ const f=$('technicianPMForm');if(!f.reportValidity())return;
+ const m=db.machines.find(x=>x.id===machineId),d=new FormData(f),checks=[];
+ (m.pmCheckpoints||[]).forEach((cp,i)=>checks.push({checkpoint:cp,result:d.get('cp_'+i),observation:d.get('obs_'+i)||''}));
+ const failed=checks.some(x=>x.result==='Not OK');
+ db.pms.push({id:uid('PM'),machine:machineId,task:'Configured PM checklist',checkpoints:checks,checklist:failed?'Not satisfactory / corrective action required':'Satisfactory',pmStart:d.get('pmStart'),pmEnd:d.get('pmEnd'),remarks:d.get('remarks')||'',status:'Completed',completedBy:user.id,completedAt:new Date().toISOString()});
+ save();closeModal();if(user.role==='Technician')go('myrecords');else render();
+}
+function openEnergyEntry(machineId){
+ const m=db.machines.find(x=>x.id===machineId);if(!m||!m.energyEnabled){alert('Energy readings are not enabled for this machine. Ask Admin to enable them in Machine Master.');return}
+ const day=new Date().getDate();
+ $('mtitle').textContent='Daily Energy Reading – '+m.name;
+ $('mbody').innerHTML=`<form id="energyEntryForm">
+ <input type="hidden" name="machine" value="${esc(machineId)}">
+ <div class="field"><label>Reading date (day of month)</label><input name="day" type="number" min="1" max="31" value="${day}" required></div>
+ <div class="field"><label>Month</label><select name="month">${Array.from({length:12},(_,i)=>{const d=new Date();d.setMonth(i);return `<option value="${i+1}" ${d.getMonth()===i?'selected':''}>${d.toLocaleString('en',{month:'long'})}</option>`}).join('')}</select></div>
+ <div class="field"><label>Year</label><input name="year" type="number" min="2000" max="2100" value="${new Date().getFullYear()}" required></div>
+ <div class="field"><label>Reading (${esc(m.energyUnit||'kWh')})</label><input name="reading" type="number" min="0" step="any" required placeholder="Enter meter reading"></div>
+ <div class="field"><label>Meter / utility reference (optional)</label><input name="meter" placeholder="Main incomer / utility meter"></div>
+ <div class="field"><label>Remarks</label><textarea name="remarks"></textarea></div>
+ </form>`;
+ $('mfoot').classList.remove('hidden');
+ $('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveEnergyEntry('${esc(machineId)}')">Save Reading</button>`;
+ $('modal').classList.add('show');
+}
+function saveEnergyEntry(machineId){
+ const f=$('energyEntryForm');if(!f.reportValidity())return;
+ const d=new FormData(f),day=Number(d.get('day')),month=Number(d.get('month')),year=Number(d.get('year'));
+ const date=new Date(year,month-1,day);
+ if(date.getFullYear()!==year||date.getMonth()!==month-1||date.getDate()!==day){alert('Invalid calendar date for the selected month.');return}
+ const m=db.machines.find(x=>x.id===machineId);
+ const duplicate=db.energy.find(x=>x.machine===machineId&&x.date===`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`);
+ if(duplicate&&!confirm('A reading already exists for this machine and date. Save another reading anyway?'))return;
+ db.energy.push({id:uid('EN'),machine:machineId,date:`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,day,month,year,reading:Number(d.get('reading')),unit:m.energyUnit||'kWh',meter:d.get('meter')||'',remarks:d.get('remarks')||'',enteredBy:user.id,createdAt:new Date().toISOString()});
+ save();closeModal();if(user.role==='Technician')go('myrecords');else go('energy');
+}
+function energyPage(){
+ if(user.role!=='Admin')return go('scanner');
+ $('title').textContent='Energy Readings';
+ const rows=[...db.energy].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ $('content').innerHTML=`<div class="welcome"><div><h1>Daily Energy Readings</h1><div class="muted">Daily utility / machine readings from configured machines</div></div><button onclick="exportEnergyExcel()">↓ Export Energy Excel</button></div>
+ <div class="card tablewrap"><table><thead><tr><th>Date</th><th>Machine</th><th>Reading</th><th>Unit</th><th>Meter</th><th>Entered by</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.machine)}</td><td>${Number(x.reading).toLocaleString()}</td><td>${esc(x.unit)}</td><td>${esc(x.meter||'')}</td><td>${esc(x.enteredBy||'')}</td></tr>`).join('')||'<tr><td colspan="6">No energy readings entered yet.</td></tr>'}</tbody></table></div>`;
+}
+function exportEnergyExcel(){
+ const rows=excelRows(db.energy);
+ if(window.XLSX){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Energy Readings');XLSX.writeFile(wb,'DMMS_Energy_Readings_'+new Date().toISOString().slice(0,10)+'.xlsx')}
+ else exportCSV('energy');
+}
 function scanner(){ $('title').textContent='QR Machine Scan';$('content').innerHTML=`<div class="welcome"><div><h1>Scan Machine QR</h1><div class="muted">Scan the equipment label or enter its unique machine ID</div></div></div><div class="grid two"><div class="card"><h3>Camera scanner</h3><div class="scanner" id="videoBox">Camera preview</div><div class="row" style="margin-top:10px"><button onclick="startScan()">Start Camera</button><button class="alt" onclick="stopScan()">Stop</button></div><p class="muted" id="cameraStatus">Requires HTTPS/localhost and camera permission.</p></div><div class="card"><h3>Manual machine lookup</h3><div class="field"><label>Machine ID or QR URL</label><input id="scanInput" placeholder="MCH-PDC-001"></div><button onclick="lookup()">Find Machine</button><div id="scanResult" style="margin-top:14px"></div></div></div>`}
 function myrecords(){ $('title').textContent='My Maintenance Records';let bs=db.breakdowns.filter(x=>x.createdBy===user.id),ps=db.pms.filter(x=>x.completedBy===user.id);$('content').innerHTML=`<div class="welcome"><div><h1>My Maintenance Records</h1><div class="muted">Entries recorded by ${esc(user.name)}</div></div><button onclick="go('scanner')">Scan another machine</button></div><div class="card"><h3>My Breakdown Reports (${bs.length})</h3><div class="tablewrap"><table><thead><tr><th>Ticket</th><th>Machine</th><th>Problem</th><th>Status</th><th>Update</th></tr></thead><tbody>${bs.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.problem)}</td><td>${badge(x.status)}</td><td><button class="alt" onclick="editRepair('${esc(x.id)}')">Update repair</button></td></tr>`).join('')}</tbody></table></div><h3>My PM Completions (${ps.length})</h3><div class="tablewrap"><table><thead><tr><th>PM</th><th>Machine</th><th>Task</th><th>Completed</th></tr></thead><tbody>${ps.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.task)}</td><td>${esc(x.completedAt||'')}</td></tr>`).join('')}</tbody></table></div></div>`}
 function settings(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Data & Backup';$('content').innerHTML=`<div class="card"><h3>Backup and Restore</h3><p class="muted">Download local prototype data as JSON. Data remains in this browser only.</p><button onclick="backup()">Download JSON Backup</button> <button onclick="exportAllExcel()">Download All Data – Excel</button> <button class="alt" onclick="resetDemo()">Reset Demo</button></div><div class="notice" style="margin-top:14px">Production deployment requires secure server authentication, central database, audit log, role-based access and IT/OT approval.</div>`}
 function openForm(t,machineId=''){formType=t;let defs={
 user:['Create User',[['id','User ID','text',''],['name','Employee Name','text',''],['password','Temporary Password','text',''],['role','Role','select','Technician|Admin']]],
-machine:['Register Machine',[['id','Unique Machine ID','text',''],['assetCode','Plant QR / Asset Code (e.g. PDC-01)','text',''],['name','Machine Name','text',''],['dept','Department','select','PDC|Machine Shop|Tool Room|Paint Shop|Quality|Utilities|Assembly|Other'],['location','Location / Line','text',''],['make','Make','text',''],['model','Model','text',''],['serial','Serial Number','text',''],['criticality','Criticality','select','Critical|High|Medium|Low']]],
+machine:['Register Machine',[['id','Unique Machine ID','text',''],['assetCode','Plant QR / Asset Code (e.g. PDC-01)','text',''],['name','Machine Name','text',''],['dept','Department','select','PDC|Machine Shop|Tool Room|Paint Shop|Quality|Utilities|Assembly|Other'],['location','Location / Line','text',''],['make','Make','text',''],['model','Model','text',''],['serial','Serial Number','text',''],['criticality','Criticality','select','Critical|High|Medium|Low'],['energyEnabled','Enable daily energy readings?','select','No|Yes'],['energyUnit','Energy reading unit','select','kWh|MWh|GWh|kW|MW|GW']]],
 breakdown:['Report Breakdown',[['machine','Machine','machine',machineId],['problem','Problem (dropdown)','select','Hydraulic pressure low|Oil leakage|Electrical fault|Sensor fault|Motor overheating|Abnormal noise|Vibration|Cooling issue|Mechanical jam|PLC / control fault|Other'],['problemOther','Problem details (if Other / extra details)','text',''],['cause','Breakdown Cause (dropdown)','select','Hydraulic failure|Electrical failure|Mechanical wear / damage|Sensor / instrumentation failure|Control / PLC failure|Lubrication failure|Cooling system failure|Pneumatic failure|Operator / process related|Utility failure|Unknown / under investigation|Other'],['causeOther','Cause details (if Other)','text',''],['priority','Priority','select','Critical|High|Medium|Low'],['breakdownStart','Breakdown / machine stop time','datetime-local',nowLocal()],['repairStart','Repair start time','datetime-local',nowLocal()],['repairEnd','Repair end time (can be filled later)','datetime-local',''],['machineRestored','Machine restored / production handed over time','datetime-local',''],['operatingHours','Machine operating hours since previous breakdown','number',''],['action','Corrective action taken','textarea',''],['remarks','Remarks','textarea','']]],
 pm:['Complete PM Activity',[['machine','Machine','machine',machineId],['task','PM checklist / activity','textarea',''],['checklist','Checklist result','select','Satisfactory|Satisfactory with observation|Not satisfactory / corrective action required'],['pmStart','PM start time','datetime-local',nowLocal()],['pmEnd','PM end time','datetime-local',''],['remarks','Remarks / observations','textarea','']]],
 downtime:['Add Downtime Record',[['machine','Machine','machine',machineId],['category','Downtime category','select','Breakdown|Preventive Maintenance|Planned Maintenance|Utility Failure|Production Stop|Other'],['start','Machine stop time','datetime-local',nowLocal()],['end','Machine restart time','datetime-local',''],['reason','Reason','textarea','']]]};
@@ -199,7 +308,7 @@ let [ttl,fields]=defs[t];$('mtitle').textContent=ttl;$('mbody').innerHTML=`<form
 function toggleOther(){let f=$('entryForm');if(!f)return;['problem','cause'].forEach(k=>{let w=$('wrap_'+k+'Other');if(w)w.classList.toggle('hidden',f.elements[k].value!=='Other')})}
 function closeModal(){$('modal').classList.remove('show')}
 function saveForm(){let f=$('entryForm');if(!f.reportValidity())return;let o=Object.fromEntries(new FormData(f).entries());if(formType==='user'){if(db.users.some(x=>x.id===o.id)){alert('User ID already exists');return}o.active=true;db.users.push(o)}
-if(formType==='machine'){if(db.machines.some(x=>x.id===o.id)){alert('Machine ID already exists');return}o.status='Active';db.machines.push(o)}
+if(formType==='machine'){if(db.machines.some(x=>x.id===o.id)){alert('Machine ID already exists');return}o.status='Active';o.energyEnabled=o.energyEnabled==='Yes';o.pmCheckpoints=[];db.machines.push(o)}
 if(formType==='breakdown'){o.id=uid('BD');o.status='Open';o.createdBy=user.id;o.createdAt=new Date().toISOString();if(o.repairEnd)o.status='In Progress';db.breakdowns.push(o)}
 if(formType==='pm'){o.id=uid('PM');o.status='Completed';o.completedBy=user.id;o.completedAt=new Date().toISOString();db.pms.push(o)}
 if(formType==='downtime'){o.id=uid('DT');db.downtimes.push(o)}
@@ -241,7 +350,7 @@ function lookup(){
  let m=db.machines.find(x=>[x.id,x.assetCode,x.serial].some(v=>norm(v)===norm(id)));
  if(!m && /^PDC-0?1$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-PDC-001');
  if(!m && /^PDC-0?2$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-PDC-002');
- if(!m && /^VMC-0?1$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-MSH-001');if(!m){$('scanResult').innerHTML='<div class="notice bad">Machine not found. Check QR or ask Admin to register it.</div>';return}techMachine=id;$('scanResult').innerHTML=`<div class="notice good"><b>${esc(m.name)}</b><br>${esc(m.id)} · ${esc(m.dept)} · ${esc(m.location)}</div><div class="grid two" style="margin-top:12px"><button onclick="openForm('breakdown','${esc(id)}')">⚠ Report Breakdown</button><button onclick="openForm('pm','${esc(id)}')">✓ Complete PM</button></div><div class="muted" style="margin-top:10px">Select the maintenance activity to continue.</div>`}
+ if(!m && /^VMC-0?1$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-MSH-001');if(!m){$('scanResult').innerHTML='<div class="notice bad">Machine not found. Check QR or ask Admin to register it.</div>';return}techMachine=m.id;$('scanResult').innerHTML=`<div class="notice good"><b>${esc(m.name)}</b><br>${esc(m.id)} · ${esc(m.dept)} · ${esc(m.location)}</div><div class="grid two" style="margin-top:12px"><button onclick="openForm('breakdown','${esc(m.id)}')">⚠ Report Breakdown</button><button onclick="openPMChecklist('${esc(m.id)}')">✓ Complete PM</button>${m.energyEnabled?`<button class="alt" onclick="openEnergyEntry('${esc(m.id)}')">⚡ Energy Reading</button>`:''}</div><div class="muted" style="margin-top:10px">Select the maintenance activity to continue.</div>`}
 async function startScan(){
  stopScan();
  const st=$('cameraStatus'),box=$('videoBox');
