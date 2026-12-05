@@ -215,7 +215,8 @@ function openMachineSetup(id){
  $('mbody').innerHTML=`<form id="machineSetupForm">
  <div class="field"><label>PM checkpoints (one checkpoint per line)</label><textarea name="checkpoints" rows="8" placeholder="Check hydraulic oil level&#10;Inspect oil leakage&#10;Check safety interlocks&#10;Inspect cooling water flow">${esc(cps)}</textarea></div>
  <div class="field"><label><input type="checkbox" name="energyEnabled" ${m.energyEnabled?'checked':''}> Enable daily energy readings for this machine</label></div>
- <div class="field"><label>Reading unit</label><select name="energyUnit">${['kWh','MWh','GWh','kW','MW','GW'].map(u=>`<option ${m.energyUnit===u?'selected':''}>${u}</option>`).join('')}</select></div>
+ <div class="field"><label>Default reading unit (optional)</label><select name="energyUnit">${['kWh','MWh','GWh'].map(u=>`<option ${m.energyUnit===u?'selected':''}>${u}</option>`).join('')}</select></div>
+ <div class="field"><label>Meter multiplication factor</label><input name="energyFactor" type="number" min="0.000001" step="any" value="${m.energyFactor??1}" required></div>
  <p class="muted">Technicians will see the configured PM checklist after scanning this machine. Energy entry will appear only when enabled.</p>
  </form>`;
  $('mfoot').classList.remove('hidden');
@@ -228,6 +229,7 @@ function saveMachineSetup(id){
  m.pmCheckpoints=String(d.get('checkpoints')||'').split('\n').map(x=>x.trim()).filter(Boolean);
  m.energyEnabled=f.elements.energyEnabled.checked;
  m.energyUnit=String(d.get('energyUnit')||'kWh');
+ m.energyFactor=Number(d.get('energyFactor')||1);
  save();closeModal();machines();
 }
 function openPMChecklist(machineId){
@@ -255,45 +257,127 @@ function saveTechnicianPM(machineId){
  db.pms.push({id:uid('PM'),machine:machineId,task:'Configured PM checklist',checkpoints:checks,checklist:failed?'Not satisfactory / corrective action required':'Satisfactory',pmStart:d.get('pmStart'),pmEnd:d.get('pmEnd'),remarks:d.get('remarks')||'',status:'Completed',completedBy:user.id,completedAt:new Date().toISOString()});
  save();closeModal();if(user.role==='Technician')go('myrecords');else render();
 }
+function energyUnitToKWh(value,unit){
+ const factors={kWh:1,MWh:1000,GWh:1000000};
+ return Number(value)* (factors[unit]||1);
+}
+function energyConsumptionRows(){
+ const rows=[...(db.energy||[])].sort((a,b)=>String(a.machine).localeCompare(String(b.machine))||String(a.date).localeCompare(String(b.date))||String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+ const previous={};
+ return rows.map(r=>{
+  const key=r.machine,rawKWh=energyUnitToKWh(r.reading,r.unit||'kWh');
+  const prev=previous[key];
+  let delta=null,consumptionKWh=null,status='First reading';
+  if(prev){
+   delta=rawKWh-prev.rawKWh;
+   const factor=Number(r.factor??r.multiplier??1);
+   if(delta>=0){consumptionKWh=delta*factor;status='Calculated'}
+   else status='Meter reset / lower reading';
+  }
+  previous[key]={rawKWh,date:r.date};
+  return {...r,previousReadingKWh:prev?prev.rawKWh:null,deltaKWh:delta,consumptionKWh,multiplier:Number(r.factor??r.multiplier??1),calculationStatus:status};
+ });
+}
+function energyPeriodSummary(){
+ const calculated=energyConsumptionRows();
+ const monthly={},yearly={},machineTotals={},grand={};
+ calculated.forEach(r=>{
+  if(r.consumptionKWh===null)return;
+  const date=String(r.date||'');
+  const ym=date.slice(0,7),yr=date.slice(0,4),machine=r.machine||'Unknown';
+  const mkey=machine+'|'+ym,ykey=machine+'|'+yr;
+  monthly[mkey]=(monthly[mkey]||0)+r.consumptionKWh;
+  yearly[ykey]=(yearly[ykey]||0)+r.consumptionKWh;
+  machineTotals[machine]=(machineTotals[machine]||0)+r.consumptionKWh;
+  grand[ym]=(grand[ym]||0)+r.consumptionKWh;
+ });
+ return {calculated,monthly,yearly,machineTotals,grand};
+}
 function openEnergyEntry(machineId){
  const m=db.machines.find(x=>x.id===machineId);if(!m||!m.energyEnabled){alert('Energy readings are not enabled for this machine. Ask Admin to enable them in Machine Master.');return}
- const day=new Date().getDate();
- $('mtitle').textContent='Daily Energy Reading – '+m.name;
+ const now=new Date(),day=now.getDate(),defaultUnit=m.energyUnit||'kWh';
+ $('mtitle').textContent='Daily Energy Meter Reading – '+m.name;
  $('mbody').innerHTML=`<form id="energyEntryForm">
  <input type="hidden" name="machine" value="${esc(machineId)}">
- <div class="field"><label>Reading date (day of month)</label><input name="day" type="number" min="1" max="31" value="${day}" required></div>
- <div class="field"><label>Month</label><select name="month">${Array.from({length:12},(_,i)=>{const d=new Date();d.setMonth(i);return `<option value="${i+1}" ${d.getMonth()===i?'selected':''}>${d.toLocaleString('en',{month:'long'})}</option>`}).join('')}</select></div>
- <div class="field"><label>Year</label><input name="year" type="number" min="2000" max="2100" value="${new Date().getFullYear()}" required></div>
- <div class="field"><label>Reading (${esc(m.energyUnit||'kWh')})</label><input name="reading" type="number" min="0" step="any" required placeholder="Enter meter reading"></div>
+ <div class="field"><label>Reading date</label><input name="date" type="date" value="${now.toISOString().slice(0,10)}" required></div>
+ <div class="field"><label>Meter reading unit</label><select name="unit" required>${['kWh','MWh','GWh'].map(u=>`<option value="${u}" ${defaultUnit===u?'selected':''}>${u}</option>`).join('')}</select><small class="muted">Technician selects the unit shown by the meter for this reading.</small></div>
+ <div class="field"><label>Cumulative meter reading</label><input name="reading" type="number" min="0" step="any" required placeholder="Enter current meter reading"></div>
+ <div class="field"><label>Multiplication factor</label><input value="${Number(m.energyFactor??1)}" readonly><small class="muted">Configured by Admin in Machine Master.</small></div>
  <div class="field"><label>Meter / utility reference (optional)</label><input name="meter" placeholder="Main incomer / utility meter"></div>
  <div class="field"><label>Remarks</label><textarea name="remarks"></textarea></div>
+ <div id="energyCalcPreview" class="notice">Consumption will be calculated automatically using the previous reading.</div>
  </form>`;
+ const form=$('energyEntryForm');
+ const updatePreview=()=>{
+  const date=form.elements.date.value,unit=form.elements.unit.value,reading=Number(form.elements.reading.value);
+  const prior=[...(db.energy||[])].filter(x=>x.machine===machineId&&String(x.date)<date).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  const box=$('energyCalcPreview');
+  if(!prior||!form.elements.reading.value){box.textContent='First reading for this machine/date range, or enter a value. Consumption will be calculated when a previous reading is available.';return}
+  const delta=energyUnitToKWh(reading,unit)-energyUnitToKWh(prior.reading,prior.unit||'kWh');
+  const factor=Number(m.energyFactor??1);
+  if(delta<0){box.textContent='Current meter value is lower than the previous reading. Check for meter reset or incorrect entry.';return}
+  box.textContent=`Previous: ${prior.reading} ${prior.unit||'kWh'} (${prior.date}) · Estimated consumption: ${(delta*factor).toLocaleString(undefined,{maximumFractionDigits:3})} kWh`;
+ };
+ form.addEventListener('input',updatePreview);form.addEventListener('change',updatePreview);updatePreview();
  $('mfoot').classList.remove('hidden');
  $('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveEnergyEntry('${esc(machineId)}')">Save Reading</button>`;
  $('modal').classList.add('show');
 }
 function saveEnergyEntry(machineId){
  const f=$('energyEntryForm');if(!f.reportValidity())return;
- const d=new FormData(f),day=Number(d.get('day')),month=Number(d.get('month')),year=Number(d.get('year'));
- const date=new Date(year,month-1,day);
- if(date.getFullYear()!==year||date.getMonth()!==month-1||date.getDate()!==day){alert('Invalid calendar date for the selected month.');return}
+ const d=new FormData(f),date=String(d.get('date')||''),reading=Number(d.get('reading')),unit=String(d.get('unit')||'kWh');
  const m=db.machines.find(x=>x.id===machineId);
- const duplicate=db.energy.find(x=>x.machine===machineId&&x.date===`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`);
- if(duplicate&&!confirm('A reading already exists for this machine and date. Save another reading anyway?'))return;
- db.energy.push({id:uid('EN'),machine:machineId,date:`${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`,day,month,year,reading:Number(d.get('reading')),unit:m.energyUnit||'kWh',meter:d.get('meter')||'',remarks:d.get('remarks')||'',enteredBy:user.id,createdAt:new Date().toISOString()});
+ if(!m)return;
+ if(!['kWh','MWh','GWh'].includes(unit)){alert('Choose kWh, MWh or GWh.');return}
+ if(!Number.isFinite(reading)||reading<0){alert('Enter a valid non-negative meter reading.');return}
+ const duplicate=db.energy.find(x=>x.machine===machineId&&x.date===date);
+ if(duplicate){alert('A reading already exists for this machine on this date. Ask Admin to correct the existing entry before adding another.');return}
+ const prior=[...(db.energy||[])].filter(x=>x.machine===machineId&&String(x.date)<date).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+ const currentKWh=energyUnitToKWh(reading,unit),previousKWh=prior?energyUnitToKWh(prior.reading,prior.unit||'kWh'):null;
+ const delta=prior?currentKWh-previousKWh:null,factor=Number(m.energyFactor??1);
+ if(delta!==null&&delta<0){alert('The current cumulative meter reading is lower than the previous reading. Check the meter reset or entry before saving.');return}
+ const consumptionKWh=delta===null?null:delta*factor;
+ db.energy.push({id:uid('EN'),machine:machineId,date,day:Number(date.slice(8,10)),month:Number(date.slice(5,7)),year:Number(date.slice(0,4)),reading,unit,factor,previousReading:prior?prior.reading:null,previousUnit:prior?(prior.unit||'kWh'):null,consumptionKWh,meter:d.get('meter')||'',remarks:d.get('remarks')||'',enteredBy:user.id,createdAt:new Date().toISOString()});
  save();closeModal();if(user.role==='Technician')go('myrecords');else go('energy');
 }
 function energyPage(){
  if(user.role!=='Admin')return go('scanner');
  $('title').textContent='Energy Readings';
- const rows=[...db.energy].sort((a,b)=>String(b.date).localeCompare(String(a.date)));
- $('content').innerHTML=`<div class="welcome"><div><h1>Daily Energy Readings</h1><div class="muted">Daily utility / machine readings from configured machines</div></div><button onclick="exportEnergyExcel()">↓ Export Energy Excel</button></div>
- <div class="card tablewrap"><table><thead><tr><th>Date</th><th>Machine</th><th>Reading</th><th>Unit</th><th>Meter</th><th>Entered by</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.machine)}</td><td>${Number(x.reading).toLocaleString()}</td><td>${esc(x.unit)}</td><td>${esc(x.meter||'')}</td><td>${esc(x.enteredBy||'')}</td></tr>`).join('')||'<tr><td colspan="6">No energy readings entered yet.</td></tr>'}</tbody></table></div>`;
+ const {calculated,monthly,yearly,machineTotals,grand}=energyPeriodSummary();
+ const years=[...new Set(calculated.map(x=>String(x.date||'').slice(0,4)).filter(x=>/^\d{4}$/.test(x)))].sort();
+ const selectedYear=$('energyYear')?.value||'ALL';
+ const filtered=calculated.filter(x=>selectedYear==='ALL'||String(x.date).startsWith(selectedYear));
+ const totalKWh=filtered.reduce((s,x)=>s+(x.consumptionKWh||0),0);
+ const machineSummary=Object.entries(filtered.reduce((a,x)=>{if(x.consumptionKWh!==null)a[x.machine]=(a[x.machine]||0)+x.consumptionKWh;return a},{})).sort((a,b)=>b[1]-a[1]);
+ const monthMachineSummary=Object.entries(filtered.reduce((a,x)=>{if(x.consumptionKWh!==null){const key=x.machine+'|'+String(x.date).slice(0,7);a[key]=(a[key]||0)+x.consumptionKWh}return a},{})).sort((a,b)=>a[0].localeCompare(b[0]));
+ const monthSummary=Object.entries(filtered.reduce((a,x)=>{if(x.consumptionKWh!==null){const key=String(x.date).slice(0,7);a[key]=(a[key]||0)+x.consumptionKWh}return a},{})).sort((a,b)=>a[0].localeCompare(b[0]));
+ const yearlyMachineSummary=Object.entries(calculated.reduce((a,x)=>{if(x.consumptionKWh!==null){const key=x.machine+'|'+String(x.date).slice(0,4);a[key]=(a[key]||0)+x.consumptionKWh}return a},{})).sort((a,b)=>a[0].localeCompare(b[0]));
+ const yearlyPlantSummary=Object.entries(calculated.reduce((a,x)=>{if(x.consumptionKWh!==null){const key=String(x.date).slice(0,4);a[key]=(a[key]||0)+x.consumptionKWh}return a},{})).sort((a,b)=>a[0].localeCompare(b[0]));
+ $('content').innerHTML=`<div class="welcome"><div><h1>Energy Readings & Consumption</h1><div class="muted">Cumulative meter readings converted into daily, monthly and yearly consumption</div></div><button onclick="exportEnergyExcel()">↓ Export Energy Excel</button></div>
+ <div class="card"><div class="field"><label>Year filter</label><select id="energyYear" onchange="energyPage()"><option value="ALL">All years</option>${years.map(y=>`<option value="${y}" ${selectedYear===y?'selected':''}>${y}</option>`).join('')}</select></div></div>
+ <div class="dash-kpis" style="margin-top:12px">${dashKpi('TOTAL CONSUMPTION',(totalKWh/1000).toFixed(3)+' MWh','Selected year(s), all machines')}${dashKpi('MACHINES WITH READINGS',machineSummary.length,'Selected period')}${dashKpi('READING ENTRIES',filtered.length,'Cumulative meter readings')}${dashKpi('FIRST READINGS',filtered.filter(x=>x.consumptionKWh===null).length,'No previous reading available')}</div>
+ <div class="dash-panels">
+  <div class="dash-panel"><h3>Monthly Consumption by Machine</h3><div class="sub">Each machine's monthly consumption · normalized to kWh</div><table class="dash-table"><thead><tr><th>Machine</th><th>Month</th><th>kWh</th><th>MWh</th></tr></thead><tbody>${monthMachineSummary.map(([key,v])=>{const [m,month]=key.split('|');return `<tr><td>${esc(m)}</td><td>${esc(month)}</td><td>${v.toFixed(3)}</td><td>${(v/1000).toFixed(3)}</td></tr>`}).join('')||'<tr><td colspan="4">No monthly machine totals yet.</td></tr>'}</tbody></table></div>
+  <div class="dash-panel"><h3>Monthly Plant Consumption</h3><div class="sub">Combined total across all machines</div><table class="dash-table"><thead><tr><th>Month</th><th>kWh</th><th>MWh</th></tr></thead><tbody>${monthSummary.map(([m,v])=>`<tr><td>${esc(m)}</td><td>${v.toFixed(3)}</td><td>${(v/1000).toFixed(3)}</td></tr>`).join('')||'<tr><td colspan="3">No monthly totals yet.</td></tr>'}<tr><th>PLANT TOTAL</th><th>${totalKWh.toFixed(3)}</th><th>${(totalKWh/1000).toFixed(3)}</th></tr></tbody></table></div>
+ </div>
+ <div class="dash-panels">
+  <div class="dash-panel"><h3>Yearly Consumption by Machine</h3><div class="sub">Annual totals for each machine · all recorded years</div><table class="dash-table"><thead><tr><th>Machine</th><th>Year</th><th>kWh</th><th>MWh</th></tr></thead><tbody>${yearlyMachineSummary.map(([key,v])=>{const [m,year]=key.split('|');return `<tr><td>${esc(m)}</td><td>${esc(year)}</td><td>${v.toFixed(3)}</td><td>${(v/1000).toFixed(3)}</td></tr>`}).join('')||'<tr><td colspan="4">No yearly machine totals yet.</td></tr>'}</tbody></table></div>
+  <div class="dash-panel"><h3>Yearly Plant Consumption</h3><div class="sub">Combined annual total across all enabled machines</div><table class="dash-table"><thead><tr><th>Year</th><th>kWh</th><th>MWh</th></tr></thead><tbody>${yearlyPlantSummary.map(([y,v])=>`<tr><td>${esc(y)}</td><td>${v.toFixed(3)}</td><td>${(v/1000).toFixed(3)}</td></tr>`).join('')||'<tr><td colspan="3">No yearly totals yet.</td></tr>'}<tr><th>ALL-YEAR TOTAL</th><th>${yearlyPlantSummary.reduce((s,x)=>s+x[1],0).toFixed(3)}</th><th>${(yearlyPlantSummary.reduce((s,x)=>s+x[1],0)/1000).toFixed(3)}</th></tr></tbody></table></div>
+ </div>
+ <div class="card tablewrap" style="margin-top:13px"><h3>Daily Readings & Calculated Consumption</h3><table><thead><tr><th>Date</th><th>Machine</th><th>Previous Reading</th><th>Current Reading</th><th>Unit</th><th>Factor</th><th>Consumption (kWh)</th><th>Status</th></tr></thead><tbody>${filtered.map(x=>`<tr><td>${esc(x.date)}</td><td>${esc(x.machine)}</td><td>${x.previousReading===null?'—':x.previousReading}</td><td>${x.reading}</td><td>${esc(x.unit||'kWh')}</td><td>${x.factor??1}</td><td>${x.consumptionKWh===null?'—':x.consumptionKWh.toFixed(3)}</td><td>${esc(x.calculationStatus)}</td></tr>`).join('')||'<tr><td colspan="8">No energy readings entered yet.</td></tr>'}</tbody></table></div>`;
 }
 function exportEnergyExcel(){
- const rows=excelRows(db.energy);
- if(window.XLSX){const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Energy Readings');XLSX.writeFile(wb,'DMMS_Energy_Readings_'+new Date().toISOString().slice(0,10)+'.xlsx')}
- else exportCSV('energy');
+ const {calculated,monthly,yearly,machineTotals,grand}=energyPeriodSummary();
+ const daily=calculated.map(x=>({Date:x.date,Machine:x.machine,Previous_Reading:x.previousReading??'',Previous_Unit:x.previousUnit??'',Current_Reading:x.reading,Unit:x.unit||'kWh',Multiplication_Factor:x.multiplier,Consumption_kWh:x.consumptionKWh??'',Consumption_MWh:x.consumptionKWh===null?'':x.consumptionKWh/1000,Status:x.calculationStatus,Entered_By:x.enteredBy||'',Meter:x.meter||'',Remarks:x.remarks||''}));
+ const monthRows=Object.entries(monthly).map(([key,v])=>{const [machine,month]=key.split('|');return {Machine:machine,Month:month,Consumption_kWh:v,Consumption_MWh:v/1000}});
+ const yearRows=Object.entries(yearly).map(([key,v])=>{const [machine,year]=key.split('|');return {Machine:machine,Year:year,Consumption_kWh:v,Consumption_MWh:v/1000}});
+ const machineRows=Object.entries(machineTotals).map(([machine,v])=>({Machine:machine,Total_Consumption_kWh:v,Total_Consumption_MWh:v/1000}));
+ const plantRows=Object.entries(grand).map(([month,v])=>({Month:month,Plant_Total_kWh:v,Plant_Total_MWh:v/1000}));
+ if(window.XLSX){
+  const wb=XLSX.utils.book_new();
+  [['Daily Readings',daily],['Monthly Machine Totals',monthRows],['Yearly Machine Totals',yearRows],['Machine Totals',machineRows],['Plant Monthly Totals',plantRows]].forEach(([name,rows])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Information:'No data'}]),name));
+  XLSX.writeFile(wb,'DMMS_Energy_Consumption_'+new Date().toISOString().slice(0,10)+'.xlsx');
+ }else exportCSV('energy');
 }
 function scanner(){ $('title').textContent='QR Machine Scan';$('content').innerHTML=`<div class="welcome"><div><h1>Scan Machine QR</h1><div class="muted">Scan the equipment label or enter its unique machine ID</div></div></div><div class="grid two"><div class="card"><h3>Camera scanner</h3><div class="scanner" id="videoBox">Camera preview</div><div class="row" style="margin-top:10px"><button onclick="startScan()">Start Camera</button><button class="alt" onclick="stopScan()">Stop</button></div><p class="muted" id="cameraStatus">Requires HTTPS/localhost and camera permission.</p></div><div class="card"><h3>Manual machine lookup</h3><div class="field"><label>Machine ID or QR URL</label><input id="scanInput" placeholder="MCH-PDC-001"></div><button onclick="lookup()">Find Machine</button><div id="scanResult" style="margin-top:14px"></div></div></div>`}
 function myrecords(){ $('title').textContent='My Maintenance Records';let bs=db.breakdowns.filter(x=>x.createdBy===user.id),ps=db.pms.filter(x=>x.completedBy===user.id);$('content').innerHTML=`<div class="welcome"><div><h1>My Maintenance Records</h1><div class="muted">Entries recorded by ${esc(user.name)}</div></div><button onclick="go('scanner')">Scan another machine</button></div><div class="card"><h3>My Breakdown Reports (${bs.length})</h3><div class="tablewrap"><table><thead><tr><th>Ticket</th><th>Machine</th><th>Problem</th><th>Status</th><th>Update</th></tr></thead><tbody>${bs.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.problem)}</td><td>${badge(x.status)}</td><td><button class="alt" onclick="editRepair('${esc(x.id)}')">Update repair</button></td></tr>`).join('')}</tbody></table></div><h3>My PM Completions (${ps.length})</h3><div class="tablewrap"><table><thead><tr><th>PM</th><th>Machine</th><th>Task</th><th>Completed</th></tr></thead><tbody>${ps.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.task)}</td><td>${esc(x.completedAt||'')}</td></tr>`).join('')}</tbody></table></div></div>`}
@@ -442,7 +526,7 @@ function exportAllExcel(){
   ['Breakdowns',excelRows(db.breakdowns)],
   ['PM Activities',excelRows(db.pms)],
   ['Downtime',excelRows(db.downtimes)],
-  ['Energy',excelRows(db.energy)],
+  ['Energy',energyConsumptionRows().map(x=>({Date:x.date,Machine:x.machine,Previous_Reading:x.previousReading??'',Current_Reading:x.reading,Unit:x.unit||'kWh',Factor:x.multiplier,Consumption_kWh:x.consumptionKWh??'',Status:x.calculationStatus,Entered_By:x.enteredBy||''}))],
   ['Work Orders',excelRows(db.workorders)],
   ['User Accounts',excelRows(db.users.map(({password,...u})=>u))]
  ];
