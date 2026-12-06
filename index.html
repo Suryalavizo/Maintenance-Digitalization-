@@ -114,20 +114,31 @@ const COMPRESSOR_MASTER = [
 function compressorReadingPoints(model){
  const isVSD=/VSD/i.test(model||'');
  const labels=isVSD?[
-  ['Running hrs','h'],['Loading hrs','h'],['Unloading hrs','h'],['Energy consumed','kWh']
+  ['Running hrs','h'],['Loading Pressure','bar'],['Unloading Pressure','bar'],['Energy consumed','kWh']
  ]:[
-  ['Loading press','bar'],['Unloading press','bar'],['Energy consumed','kWh'],['Loaded hrs','h'],['Unloaded hrs','h']
+  ['Loading Pressure','bar'],['Unloading Pressure','bar'],['Energy consumed','kWh'],['Loaded hrs','h'],['Unloaded hrs','h']
  ];
  return labels.map(([label,unit],i)=>({id:'CMP'+(i+1),label,type:'Number',unit,required:true,active:true}));
 }
 function ensureCompressorMaster(){
  let changed=false;
- COMPRESSOR_MASTER.forEach((src)=>{
+ const canonicalIds=new Set(COMPRESSOR_MASTER.map(x=>x.id));
+ // Remove obsolete/duplicate compressor master entries only; keep all other plant machines and history.
+ const seen=new Set();
+ db.machines=(db.machines||[]).filter(m=>{
+  const id=String(m.id||'');
+  if(!id.startsWith('UML-UTY-COMP-'))return true;
+  if(!canonicalIds.has(id)||seen.has(id)){changed=true;return false;}
+  seen.add(id);return true;
+ });
+ COMPRESSOR_MASTER.forEach(src=>{
   const existing=db.machines.find(m=>m.id===src.id);
   const isVSD=/VSD/i.test(src.model);
   const data={...src,equipmentNo:'',dept:'Utilities',make:'ATLAS COPCO AIR',serial:'',criticality:'High',status:'Active',energyEnabled:false,energyUnit:'kWh',compressorType:isVSD?'GA VSD':'GA / GA FF',readingPoints:compressorReadingPoints(src.model)};
-  if(existing){Object.assign(existing,data)}else db.machines.push(data);
-  changed=true;
+  if(existing){
+   const before=JSON.stringify(existing);Object.assign(existing,data);
+   if(JSON.stringify(existing)!==before)changed=true;
+  }else{db.machines.push(data);changed=true;}
  });
  if(changed)saveLocalCache();
  return changed;
@@ -138,7 +149,7 @@ function compressorReportRows(){
  (db.customreadings||[]).filter(r=>machines.some(m=>m.id===r.machine)).forEach(r=>{
   const m=machines.find(x=>x.id===r.machine),values=Object.fromEntries((r.values||[]).map(v=>[v.parameter,v.value]));
   const base={'Reading Date':String(r.recordedAt||r.createdAt||'').replace('T',' ').slice(0,16),'Machine ID':m.id,'Machine Description':m.name,'Make':m.make||'ATLAS COPCO AIR','Model / Type':m.model,'Capacity':m.capacity,'Location':m.location,'Machine Serial No.':'','Technician ID':r.enteredBy||r.createdBy||''};
-  const fields=/VSD/i.test(m.model)?['Running hrs','Loading hrs','Unloading hrs','Energy consumed']:['Loading press','Unloading press','Energy consumed','Loaded hrs','Unloaded hrs'];
+  const fields=/VSD/i.test(m.model)?['Running hrs','Loading Pressure','Unloading Pressure','Energy consumed']:['Loading Pressure','Unloading Pressure','Energy consumed','Loaded hrs','Unloaded hrs'];
   fields.forEach(k=>base[k]=values[k]??'');
   base['Remarks']=(r.values||[]).map(v=>v.remarks).filter(Boolean).join(' | ');
   rows.push(base);
@@ -190,7 +201,12 @@ async function loadCloudData(){
  (data||[]).forEach(r=>{if(grouped[r.record_type])grouped[r.record_type].push(r.payload)});
  if((data||[]).length){COLLECTIONS.forEach(k=>db[k]=grouped[k]);}
  else if(user.role==='Admin'){await persistCloudData();}
- if(user.role==='Admin' && ensureCompressorMaster()){await persistCloudData();}
+ if(user.role==='Admin' && ensureCompressorMaster()){
+   // Rebuild only compressor machine-master rows so obsolete/duplicate compressor cards disappear from cloud too.
+   const {error:compressorCleanupError}=await supabaseClient.from('dmms_records').delete().eq('record_type','machines').like('record_id','UML-UTY-COMP-%');
+   if(compressorCleanupError)throw compressorCleanupError;
+   await persistCloudData();
+ }
  fieldSettings=(db.fieldsettings.find(x=>x.id==='field-requirements')||{config:{}}).config||{};
  // Older cloud installations have no panel master yet. Admin seeds it once; technicians receive it on next login.
  if(!(db.panelmaster||[]).length && user.role==='Admin'){
@@ -340,7 +356,7 @@ function reliabilityDashboard(){
  </div>
  <div class="dash-note"><b>KPI notes:</b> MTTR uses repair start/end timestamps. MTBF uses technician-entered operating hours. Availability and PM adherence need planned production hours and a defined PM schedule respectively; they are not estimated from incomplete data.</div>`;
 }
-function machines(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Machine Master & QR';$('content').innerHTML=`<div class="welcome"><div><h1>Machine Master</h1><div class="muted">Unique machine identity and QR labels</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('machines')">Export Machine Master</button><button class="alt" onclick="exportModuleExcel('compressorReadings')">Download Compressor Report</button><button onclick="openForm('machine')">+ Add Machine</button></div></div><div class="grid machinegrid">${db.machines.map(m=>`<div class="card"><div class="machineid">${esc(m.id)} · ${esc(m.assetCode||"No QR code")}</div><h3>${esc(m.name)}</h3><div class="muted">${esc(m.dept)} · ${esc(m.location)}<br>${esc(m.make)} ${esc(m.model)} · ${esc(m.criticality)} criticality<br>Status: ${esc(m.status||'Active')}</div><div class="row" style="margin-top:12px"><button class="out" onclick="showQR('${esc(m.id)}')">${m.qrGenerated?'Show QR':'Generate QR'}</button><button class="alt" onclick="editMachine('${esc(m.id)}')">Edit Machine</button><button class="alt" onclick="machineHistory('${esc(m.id)}')">History</button><button class="alt" onclick="openMachineSetup('${esc(m.id)}')">PM / Energy Setup</button><button class="danger" onclick="removeMachine('${esc(m.id)}')">Remove</button></div></div>`).join('')}</div>`}
+function machines(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Machine Master & QR';$('content').innerHTML=`<div class="welcome"><div><h1>Machine Master</h1><div class="muted">Unique machine identity and QR labels</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('machines')">Export Machine Master</button><button class="alt" onclick="exportModuleExcel('compressorReadings')">Download Compressor Report</button><button onclick="openForm('machine')">+ Add Machine</button></div></div><div class="grid machinegrid">${[...db.machines].sort((a,b)=>String(a.id||'').localeCompare(String(b.id||''),undefined,{numeric:true,sensitivity:'base'})).map(m=>`<div class="card"><div class="machineid">${esc(m.id)} · ${esc(m.assetCode||"No QR code")}</div><h3>${esc(m.name)}</h3><div class="muted">${esc(m.dept)} · ${esc(m.location)}<br>${esc(m.make)} ${esc(m.model)} · ${esc(m.criticality)} criticality<br>Status: ${esc(m.status||'Active')}</div><div class="row" style="margin-top:12px"><button class="out" onclick="showQR('${esc(m.id)}')">${m.qrGenerated?'Show QR':'Generate QR'}</button><button class="alt" onclick="editMachine('${esc(m.id)}')">Edit Machine</button><button class="alt" onclick="machineHistory('${esc(m.id)}')">History</button><button class="alt" onclick="openMachineSetup('${esc(m.id)}')">PM / Energy Setup</button><button class="danger" onclick="removeMachine('${esc(m.id)}')">Remove</button></div></div>`).join('')}</div>`}
 function editMachine(id){
  if(user.role!=='Admin')return;
  const m=db.machines.find(x=>x.id===id);if(!m)return;
@@ -925,8 +941,22 @@ function showQR(id){
  setTimeout(()=>{if(window.QRCode)new QRCode($('qr'),{text:m.qrValue,width:150,height:150});else $('qr').textContent='QR library not loaded'},80);
 }
 function printQR(){
- let m=db.machines.find(x=>x.id===qrMachine);if(!m)return;
- let w=window.open('','_blank');w.document.write(`<html><body style="font-family:Arial;text-align:center;padding:25px"><h2>${esc(m.name)}</h2><h3>${esc(m.id)}${m.assetCode?" / "+esc(m.assetCode):""}</h3><div id="q"></div><p>${esc(m.dept)} · ${esc(m.location)}</p><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script><script>new QRCode(document.getElementById('q'),{text:${JSON.stringify(m.qrValue||location.href.split('#')[0]+'#machine='+m.id)},width:180,height:180});setTimeout(()=>window.print(),500)<\/script></body></html>`);w.document.close()
+ const m=db.machines.find(x=>x.id===qrMachine);if(!m)return;
+ const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print the machine QR label.');return;}
+ const payload=m.qrValue||location.href.split('#')[0]+'#machine='+m.id;
+ w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Machine QR - ${esc(m.id)}</title><style>
+ @page{size:A4;margin:15mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;color:#111}
+ .label{width:100%;min-height:260mm;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;padding:18mm 10mm 10mm;gap:0}
+ h2{font-size:25px;line-height:1.25;margin:0 0 10px;font-weight:700}
+ h3{font-size:19px;line-height:1.3;margin:0 0 22px;font-weight:700}
+ #q{width:190px;height:190px;display:flex;align-items:center;justify-content:center;margin:0 auto 18px}
+ #q img,#q canvas{display:block!important;width:190px!important;height:190px!important}
+ .meta{font-size:14px;line-height:1.6;margin:0}
+ @media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+ </style></head><body><main class="label"><h2>${esc(m.name)}</h2><h3>${esc(m.id)}</h3><div id="q"></div><p class="meta">${esc(m.dept||'')}${m.location?' · '+esc(m.location):''}</p></main>
+ <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"><\/script>
+ <script>const target=document.getElementById('q');new QRCode(target,{text:${JSON.stringify(payload)},width:190,height:190,correctLevel:QRCode.CorrectLevel.M});setTimeout(()=>{window.focus();window.print()},800)<\/script></body></html>`);
+ w.document.close();
 }
 function machineHistory(id){let b=db.breakdowns.filter(x=>x.machine===id),p=db.pms.filter(x=>x.machine===id);alert(id+'\\nBreakdowns: '+b.length+'\\nPM records: '+p.length)}
 function extractMachineId(raw){
