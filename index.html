@@ -286,7 +286,29 @@ function reliabilityDashboard(){
  </div>
  <div class="dash-note"><b>KPI notes:</b> MTTR uses repair start/end timestamps. MTBF uses technician-entered operating hours. Availability and PM adherence need planned production hours and a defined PM schedule respectively; they are not estimated from incomplete data.</div>`;
 }
-function machines(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Machine Master & QR';$('content').innerHTML=`<div class="welcome"><div><h1>Machine Master</h1><div class="muted">Unique machine identity and QR labels</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('machines')">Export Machine Master</button><button onclick="openForm('machine')">+ Add Machine</button></div></div><div class="grid machinegrid">${db.machines.map(m=>`<div class="card"><div class="machineid">${esc(m.id)} · ${esc(m.assetCode||"No QR code")}</div><h3>${esc(m.name)}</h3><div class="muted">${esc(m.dept)} · ${esc(m.location)}<br>${esc(m.make)} ${esc(m.model)} · ${esc(m.criticality)} criticality<br>Status: ${esc(m.status||'Active')}</div><div class="row" style="margin-top:12px"><button class="out" onclick="showQR('${esc(m.id)}')">Generate QR</button><button class="alt" onclick="machineHistory('${esc(m.id)}')">History</button><button class="alt" onclick="openMachineSetup('${esc(m.id)}')">PM / Energy Setup</button><button class="danger" onclick="removeMachine('${esc(m.id)}')">Remove</button></div></div>`).join('')}</div>`}
+function machines(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Machine Master & QR';$('content').innerHTML=`<div class="welcome"><div><h1>Machine Master</h1><div class="muted">Unique machine identity and QR labels</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('machines')">Export Machine Master</button><button onclick="openForm('machine')">+ Add Machine</button></div></div><div class="grid machinegrid">${db.machines.map(m=>`<div class="card"><div class="machineid">${esc(m.id)} · ${esc(m.assetCode||"No QR code")}</div><h3>${esc(m.name)}</h3><div class="muted">${esc(m.dept)} · ${esc(m.location)}<br>${esc(m.make)} ${esc(m.model)} · ${esc(m.criticality)} criticality<br>Status: ${esc(m.status||'Active')}</div><div class="row" style="margin-top:12px"><button class="out" onclick="showQR('${esc(m.id)}')">Generate QR</button><button class="alt" onclick="editMachine('${esc(m.id)}')">Edit Machine</button><button class="alt" onclick="machineHistory('${esc(m.id)}')">History</button><button class="alt" onclick="openMachineSetup('${esc(m.id)}')">PM / Energy Setup</button><button class="danger" onclick="removeMachine('${esc(m.id)}')">Remove</button></div></div>`).join('')}</div>`}
+function editMachine(id){
+ if(user.role!=='Admin')return;
+ const m=db.machines.find(x=>x.id===id);if(!m)return;
+ $('mtitle').textContent='Edit Machine Details – '+m.id;
+ const fields=[['assetCode','Plant QR / Asset Code'],['name','Machine Name'],['dept','Department'],['location','Location / Line'],['make','Manufacturer / Make'],['model','Model'],['serial','Serial Number'],['criticality','Criticality']];
+ const depts=['PDC','Machine Shop','Tool Room','Paint Shop','Quality','Utilities','Assembly','Stores','Other'];
+ $('mbody').innerHTML=`<form id="editMachineForm" class="formgrid">
+ <div class="field"><label>Unique Machine ID (cannot be changed)</label><input value="${esc(m.id)}" disabled><small class="muted">This ID is linked to QR codes and maintenance history.</small></div>
+ ${fields.map(([k,l])=>`<div class="field"><label>${l}</label>${k==='dept'?`<select name="dept">${[...new Set([...depts,m.dept||'Other'])].map(v=>`<option ${v===m.dept?'selected':''}>${esc(v)}</option>`).join('')}</select>`:k==='criticality'?`<select name="criticality">${['Critical','High','Medium','Low'].map(v=>`<option ${v===m.criticality?'selected':''}>${v}</option>`).join('')}</select>`:`<input name="${k}" value="${esc(m[k]||'')}">`}</div>`).join('')}
+ <div class="field"><label>Machine Status</label><select name="status">${['Active','Inactive','Under Maintenance','Decommissioned'].map(v=>`<option ${v===(m.status||'Active')?'selected':''}>${v}</option>`).join('')}</select></div>
+ <div class="field"><label>Energy readings enabled</label><select name="energyEnabled"><option value="true" ${m.energyEnabled?'selected':''}>Yes</option><option value="false" ${!m.energyEnabled?'selected':''}>No</option></select></div>
+ <div class="field"><label>Default energy unit</label><select name="energyUnit">${['Wh','kWh','MWh','GWh','kW','MW','GW'].map(v=>`<option ${v===(m.energyUnit||'kWh')?'selected':''}>${v}</option>`).join('')}</select></div>
+ </form>`;
+ $('mfoot').classList.remove('hidden');$('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveMachineDetails('${esc(id)}')">Save Machine Details</button>`;$('modal').classList.add('show');
+}
+function saveMachineDetails(id){
+ if(user.role!=='Admin')return;const m=db.machines.find(x=>x.id===id),f=$('editMachineForm');if(!m||!f.reportValidity())return;
+ const d=Object.fromEntries(new FormData(f).entries());
+ ['assetCode','name','dept','location','make','model','serial','criticality','status','energyUnit'].forEach(k=>m[k]=d[k]||'');
+ m.energyEnabled=d.energyEnabled==='true';m.updatedAt=new Date().toISOString();m.updatedBy=user.id;
+ audit('Edited machine master details','Machine Master',id);save();closeModal();machines();
+}
 function removeMachine(id){
  if(user.role!=='Admin'){alert('Only Admin can remove a machine.');return}
  const m=db.machines.find(x=>x.id===id);if(!m)return;
@@ -339,7 +361,7 @@ function openMachineSetup(id){
  </div>
  <p class="muted">Inactive points are retained for history and can be reactivated later. Mandatory fields are validated when technicians submit readings or PM.</p>`;
  $('mfoot').classList.remove('hidden');
- $('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveMachineSetup('${esc(id)}')">Save Machine Configuration</button>`;
+ $('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Cancel</button><button type="button" onclick="saveMachineSetup('${esc(id)}')">Save Machine Configuration</button>`;
  $('modal').classList.add('show');
 }
 function machineConfigRow(kind,p={},i=0){
@@ -370,15 +392,30 @@ function readMachineConfigRows(id){
   return {id:(row.dataset.kind==='pm'?'PM':'RD')+(i+1),label:get('label').value.trim(),type:get('type').value,unit:get('unit').value.trim(),options:get('options').value.split('|').map(x=>x.trim()).filter(Boolean),required:get('required').checked,active:get('active').checked};
  }).filter(x=>x.label);
 }
-function saveMachineSetup(id){
- const m=db.machines.find(x=>x.id===id);if(!m)return;
- m.pmPointSettings=readMachineConfigRows('machinePMPoints');
- m.pmCheckpoints=m.pmPointSettings.filter(x=>x.active!==false).map(x=>x.label);
- m.readingPoints=readMachineConfigRows('machineReadingPoints');
- m.energyEnabled=$('machineEnergyEnabled').checked;
- m.energyUnit=$('machineEnergyUnit').value;
+async function saveMachineSetup(id){
+ if(user.role!=='Admin'){alert('Only Admin can configure machine PM and readings.');return}
+ const m=db.machines.find(x=>x.id===id);
+ if(!m){alert('Machine not found. Please refresh Machine Master and try again.');return}
+ const pmRows=readMachineConfigRows('machinePMPoints');
+ const readingRows=readMachineConfigRows('machineReadingPoints');
+ const invalid=[...pmRows,...readingRows].find(x=>x.type==='Dropdown'&&x.active!==false&&!x.options.length);
+ if(invalid){alert('Add dropdown options for: '+invalid.label);return}
+ m.pmPointSettings=pmRows;
+ m.pmCheckpoints=pmRows.filter(x=>x.active!==false).map(x=>x.label);
+ m.readingPoints=readingRows;
+ m.energyEnabled=!!$('machineEnergyEnabled')?.checked;
+ m.energyUnit=$('machineEnergyUnit')?.value||'kWh';
+ m.updatedAt=new Date().toISOString();m.updatedBy=user.id;
  audit('Updated machine configuration','Machine Master',id);
- save();closeModal();machines();
+ saveLocalCache();
+ try{
+  if(cloudUser&&cloudReady)await persistCloudData();
+  closeModal();machines();
+  alert('Machine configuration saved successfully.');
+ }catch(e){
+  console.error('Machine configuration save failed',e);
+  alert('Configuration is saved in this browser, but cloud sync failed: '+(e.message||'Please check your internet connection and Supabase permissions.'));
+ }
 }
 function openPMChecklist(machineId){
  const m=db.machines.find(x=>x.id===machineId);if(!m)return;
@@ -780,11 +817,12 @@ let [ttl,fields]=defs[t];$('mtitle').textContent=ttl;$('mbody').innerHTML=`<form
 function toggleOther(){let f=$('entryForm');if(!f)return;['problem','cause'].forEach(k=>{let w=$('wrap_'+k+'Other'),el=f.elements[k+'Other'];if(!w||!el)return;const show=f.elements[k].value==='Other';w.classList.toggle('hidden',!show);el.required=show&&fieldIsRequired('breakdown',k+'Other',false)})}
 function closeModal(){$('modal').classList.remove('show')}
 function saveForm(){let f=$('entryForm');if(!f.reportValidity())return;let o=Object.fromEntries(new FormData(f).entries());if(formType==='user'){if(db.users.some(x=>x.id===o.id)){alert('User ID already exists');return}o.active=true;db.users.push(o)}
-if(formType==='machine'){if(db.machines.some(x=>x.id===o.id)){alert('Machine ID already exists');return}o.status='Active';o.energyEnabled=o.energyEnabled==='Yes';o.pmCheckpoints=[];db.machines.push(o)}
+let newlyRegisteredMachineId='';
+if(formType==='machine'){if(db.machines.some(x=>x.id===o.id)){alert('Machine ID already exists');return}o.status='Active';o.energyEnabled=o.energyEnabled==='Yes';o.pmCheckpoints=[];o.pmPointSettings=[];o.readingPoints=[];o.energyUnit=o.energyUnit||'kWh';db.machines.push(o);newlyRegisteredMachineId=o.id}
 if(formType==='breakdown'){o.id=uid('BD');o.status='Open';o.createdBy=user.id;o.createdAt=new Date().toISOString();if(o.repairEnd)o.status='In Progress';db.breakdowns.push(o)}
 if(formType==='pm'){o.id=uid('PM');o.status='Completed';o.completedBy=user.id;o.completedAt=new Date().toISOString();db.pms.push(o)}
 if(formType==='downtime'){o.id=uid('DT');o.createdBy=user.id;db.downtimes.push(o)}
-save();closeModal();if(user.role==='Technician')go('myrecords');else render()}
+save();closeModal();if(user.role==='Technician')go('myrecords');else {render();if(newlyRegisteredMachineId)setTimeout(()=>openMachineSetup(newlyRegisteredMachineId),0)}}
 
 function editRepair(id){
  const x=db.breakdowns.find(a=>a.id===id); if(!x)return;
