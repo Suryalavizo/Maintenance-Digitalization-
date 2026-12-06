@@ -93,6 +93,59 @@ const DEFAULT_PANEL_MASTER=[{"id": "PNL-001", "sno": 1, "group": "HT", "name": "
 
 const $=id=>document.getElementById(id),today=()=>new Date().toISOString().slice(0,10),nowLocal=()=>{let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)},uid=p=>p+'-'+Date.now().toString().slice(-7);
 const seed={users:[{id:'admin',name:'System Administrator',password:'Admin@123',role:'Admin',active:true},{id:'tech01',name:'Technician 01',password:'Tech@123',role:'Technician',active:true}],machines:[{id:'MCH-PDC-001',assetCode:'PDC-01',name:'PDC Machine 01',dept:'PDC',location:'PDC Shop Floor',make:'Demo Make',model:'Model A',serial:'DEMO-001',criticality:'High',status:'Active'},{id:'MCH-PDC-002',assetCode:'PDC-02',name:'PDC Machine 02',dept:'PDC',location:'PDC Shop Floor',make:'Demo Make',model:'Model B',serial:'DEMO-002',criticality:'Critical',status:'Active'},{id:'MCH-MSH-001',assetCode:'VMC-01',name:'VMC Machine 01',dept:'Machine Shop',location:'Machine Shop',make:'Demo Make',model:'VMC-01',serial:'DEMO-003',criticality:'High',status:'Active'}],breakdowns:[],pms:[],downtimes:[],energy:[],workorders:[]};
+
+// Utility compressor master imported from the supplied UNO MINDA register.
+// Serial numbers are intentionally blank because none were supplied.
+const COMPRESSOR_MASTER = [
+ {id:'UML-UTY-COMP-1',name:'COMPRESSOR 100 CFM-1',model:'SO GA26FF A 16 LC ML',capacity:'100CFM',location:'SBR (New Plant)'},
+ {id:'UML-UTY-COMP-2',name:'COMPRESSOR 250 CFM-2',model:'SO GA15P A 16 ML',capacity:'250CFM',location:'SBR (New Plant)'},
+ {id:'UML-UTY-COMP-3',name:'COMPRESSOR 500 CFM-3',model:'GA75VSD+ FF A 13 UD+',capacity:'500CFM',location:'OLD PLANT'},
+ {id:'UML-UTY-COMP-4',name:'COMPRESSOR 500 CFM-4',model:'GA 75+ A P',capacity:'500CFM',location:'OLD PLANT'},
+ {id:'UML-UTY-COMP-5',name:'COMPRESSOR 500 CFM-5',model:'GA 75+ A P',capacity:'500CFM',location:'OLD PLANT'},
+ {id:'UML-UTY-COMP-6',name:'COMPRESSOR 500 CFM-6',model:'GA 75+ A P',capacity:'500CFM',location:'OLD PLANT'},
+ {id:'UML-UTY-COMP-7',name:'COMPRESSOR 500CFM-7',model:'GA75VSD P A 13',capacity:'500CFM',location:'SBR (New Plant)'},
+ {id:'UML-UTY-COMP-8',name:'COMPRESSOR 500CFM-8',model:'GA37+ PA 7.6',capacity:'500CFM',location:'SBR (New Plant)'},
+ {id:'UML-UTY-COMP-9',name:'COMPRESSOR 600 CFM-9',model:'GA 90FF A 8.5 UD+',capacity:'600CFM',location:'OLD PLANT'},
+ {id:'UML-UTY-COMP-10',name:'COMPRESSOR 600 CFM-10',model:'GA 90FF A 8.5 UD+',capacity:'600CFM',location:'SBR (New Plant)'},
+ {id:'UML-UTY-COMP-11',name:'COMPRESSOR 600 CFM-11',model:'GA90VSD+ FF A 13 UD+',capacity:'600CFM',location:'New paint Shop'},
+ {id:'UML-UTY-COMP-12',name:'COMPRESSOR 600 CFM-12',model:'GA90VSD+ FF A 13 UD+',capacity:'600CFM',location:'SBR (New Plant)'},
+ {id:'UML-UTY-COMP-13',name:'COMPRESSOR 600 CFM-13',model:'GA90VSD+ FF A 13 UD+',capacity:'600CFM',location:'SBR (New Plant)'}
+];
+function compressorReadingPoints(model){
+ const isVSD=/VSD/i.test(model||'');
+ const labels=isVSD?[
+  ['Running hrs','h'],['Loading hrs','h'],['Unloading hrs','h'],['Energy consumed','kWh']
+ ]:[
+  ['Loading press','bar'],['Unloading press','bar'],['Energy consumed','kWh'],['Loaded hrs','h'],['Unloaded hrs','h']
+ ];
+ return labels.map(([label,unit],i)=>({id:'CMP'+(i+1),label,type:'Number',unit,required:true,active:true}));
+}
+function ensureCompressorMaster(){
+ let changed=false;
+ COMPRESSOR_MASTER.forEach((src)=>{
+  const existing=db.machines.find(m=>m.id===src.id);
+  const isVSD=/VSD/i.test(src.model);
+  const data={...src,equipmentNo:'',dept:'Utilities',make:'ATLAS COPCO AIR',serial:'',criticality:'High',status:'Active',energyEnabled:false,energyUnit:'kWh',compressorType:isVSD?'GA VSD':'GA / GA FF',readingPoints:compressorReadingPoints(src.model)};
+  if(existing){Object.assign(existing,data)}else db.machines.push(data);
+  changed=true;
+ });
+ if(changed)saveLocalCache();
+ return changed;
+}
+function compressorReportRows(){
+ const machines=db.machines.filter(m=>String(m.id||'').startsWith('UML-UTY-COMP-'));
+ const rows=[];
+ (db.customreadings||[]).filter(r=>machines.some(m=>m.id===r.machine)).forEach(r=>{
+  const m=machines.find(x=>x.id===r.machine),values=Object.fromEntries((r.values||[]).map(v=>[v.parameter,v.value]));
+  const base={'Reading Date':String(r.recordedAt||r.createdAt||'').replace('T',' ').slice(0,16),'Machine ID':m.id,'Machine Description':m.name,'Make':m.make||'ATLAS COPCO AIR','Model / Type':m.model,'Capacity':m.capacity,'Location':m.location,'Machine Serial No.':'','Technician ID':r.enteredBy||r.createdBy||''};
+  const fields=/VSD/i.test(m.model)?['Running hrs','Loading hrs','Unloading hrs','Energy consumed']:['Loading press','Unloading press','Energy consumed','Loaded hrs','Unloaded hrs'];
+  fields.forEach(k=>base[k]=values[k]??'');
+  base['Remarks']=(r.values||[]).map(v=>v.remarks).filter(Boolean).join(' | ');
+  rows.push(base);
+ });
+ return rows.sort((a,b)=>String(a['Reading Date']).localeCompare(String(b['Reading Date']))||String(a['Machine ID']).localeCompare(String(b['Machine ID'])));
+}
+
 let db;
 try{db=JSON.parse(localStorage.getItem('dmms_admintech'))||structuredClone(seed)}catch(e){db=structuredClone(seed)}
 // Safe schema migration: preserve existing machine/maintenance records while repairing missing collections/accounts.
@@ -137,6 +190,7 @@ async function loadCloudData(){
  (data||[]).forEach(r=>{if(grouped[r.record_type])grouped[r.record_type].push(r.payload)});
  if((data||[]).length){COLLECTIONS.forEach(k=>db[k]=grouped[k]);}
  else if(user.role==='Admin'){await persistCloudData();}
+ if(user.role==='Admin' && ensureCompressorMaster()){await persistCloudData();}
  fieldSettings=(db.fieldsettings.find(x=>x.id==='field-requirements')||{config:{}}).config||{};
  // Older cloud installations have no panel master yet. Admin seeds it once; technicians receive it on next login.
  if(!(db.panelmaster||[]).length && user.role==='Admin'){
@@ -286,7 +340,7 @@ function reliabilityDashboard(){
  </div>
  <div class="dash-note"><b>KPI notes:</b> MTTR uses repair start/end timestamps. MTBF uses technician-entered operating hours. Availability and PM adherence need planned production hours and a defined PM schedule respectively; they are not estimated from incomplete data.</div>`;
 }
-function machines(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Machine Master & QR';$('content').innerHTML=`<div class="welcome"><div><h1>Machine Master</h1><div class="muted">Unique machine identity and QR labels</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('machines')">Export Machine Master</button><button onclick="openForm('machine')">+ Add Machine</button></div></div><div class="grid machinegrid">${db.machines.map(m=>`<div class="card"><div class="machineid">${esc(m.id)} · ${esc(m.assetCode||"No QR code")}</div><h3>${esc(m.name)}</h3><div class="muted">${esc(m.dept)} · ${esc(m.location)}<br>${esc(m.make)} ${esc(m.model)} · ${esc(m.criticality)} criticality<br>Status: ${esc(m.status||'Active')}</div><div class="row" style="margin-top:12px"><button class="out" onclick="showQR('${esc(m.id)}')">${m.qrGenerated?'Show QR':'Generate QR'}</button><button class="alt" onclick="editMachine('${esc(m.id)}')">Edit Machine</button><button class="alt" onclick="machineHistory('${esc(m.id)}')">History</button><button class="alt" onclick="openMachineSetup('${esc(m.id)}')">PM / Energy Setup</button><button class="danger" onclick="removeMachine('${esc(m.id)}')">Remove</button></div></div>`).join('')}</div>`}
+function machines(){if(user.role!=='Admin')return go('scanner');$('title').textContent='Machine Master & QR';$('content').innerHTML=`<div class="welcome"><div><h1>Machine Master</h1><div class="muted">Unique machine identity and QR labels</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('machines')">Export Machine Master</button><button class="alt" onclick="exportModuleExcel('compressorReadings')">Download Compressor Report</button><button onclick="openForm('machine')">+ Add Machine</button></div></div><div class="grid machinegrid">${db.machines.map(m=>`<div class="card"><div class="machineid">${esc(m.id)} · ${esc(m.assetCode||"No QR code")}</div><h3>${esc(m.name)}</h3><div class="muted">${esc(m.dept)} · ${esc(m.location)}<br>${esc(m.make)} ${esc(m.model)} · ${esc(m.criticality)} criticality<br>Status: ${esc(m.status||'Active')}</div><div class="row" style="margin-top:12px"><button class="out" onclick="showQR('${esc(m.id)}')">${m.qrGenerated?'Show QR':'Generate QR'}</button><button class="alt" onclick="editMachine('${esc(m.id)}')">Edit Machine</button><button class="alt" onclick="machineHistory('${esc(m.id)}')">History</button><button class="alt" onclick="openMachineSetup('${esc(m.id)}')">PM / Energy Setup</button><button class="danger" onclick="removeMachine('${esc(m.id)}')">Remove</button></div></div>`).join('')}</div>`}
 function editMachine(id){
  if(user.role!=='Admin')return;
  const m=db.machines.find(x=>x.id===id);if(!m)return;
@@ -333,7 +387,7 @@ function users(){if(user.role!=='Admin')return go('scanner');$('title').textCont
 function breakdowns(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Breakdown Management';$('content').innerHTML=`<div class="welcome"><div><h1>Breakdown Register</h1><div class="muted">Issue, cause, repair timestamps and restoration time</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('breakdowns')">Export Breakdown Excel</button><button onclick="openForm('breakdown')">+ Report Breakdown</button></div></div><div class="card tablewrap"><table><thead><tr><th>Ticket</th><th>Machine</th><th>Problem</th><th>Cause</th><th>Breakdown Start</th><th>Repair Start</th><th>Repair End</th><th>Restored</th><th>MTTR (h)</th><th>Status</th><th>Update</th></tr></thead><tbody>${db.breakdowns.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.problem)} ${esc(x.problemOther||'')}</td><td>${esc(x.cause)} ${esc(x.causeOther||'')}</td><td>${esc(x.breakdownStart||'')}</td><td>${esc(x.repairStart||'')}</td><td>${esc(x.repairEnd||'')}</td><td>${esc(x.machineRestored||'')}</td><td>${x.repairStart&&x.repairEnd?duration(x.repairStart,x.repairEnd).toFixed(2):'—'}</td><td>${badge(x.status)}</td><td><button class="alt" onclick="editRepair('${esc(x.id)}')">Update</button></td></tr>`).join('')}</tbody></table>${db.breakdowns.length?'':'<div class="muted" style="padding:20px">No breakdown records yet.</div>'}</div>`}
 function pm(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Preventive Maintenance';$('content').innerHTML=`<div class="welcome"><div><h1>PM Register</h1><div class="muted">Schedules and technician checklist completion</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('pms')">Export PM Excel</button><button onclick="openForm('pm')">+ Create PM Schedule</button></div></div><div class="card tablewrap"><table><thead><tr><th>PM ID</th><th>Machine</th><th>Task</th><th>Frequency</th><th>Due</th><th>Assigned</th><th>Status</th><th>Completed by</th></tr></thead><tbody>${db.pms.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.task)}</td><td>${esc(x.frequency)}</td><td>${esc(x.due)}</td><td>${esc(x.assigned)}</td><td>${badge(x.status)}</td><td>${esc(x.completedBy||'')}</td></tr>`).join('')}</tbody></table></div>`}
 function downtime(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Downtime Register';$('content').innerHTML=`<div class="welcome"><div><h1>Downtime Register</h1><div class="muted">Machine stop and restoration events</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('downtimes')">Export Downtime Excel</button><button onclick="openForm('downtime')">+ Add Downtime</button></div></div><div class="card tablewrap"><table><thead><tr><th>ID</th><th>Machine</th><th>Category</th><th>Start</th><th>End</th><th>Duration (h)</th><th>Reason</th></tr></thead><tbody>${db.downtimes.map(x=>`<tr><td>${esc(x.id)}</td><td>${esc(x.machine)}</td><td>${esc(x.category)}</td><td>${esc(x.start)}</td><td>${esc(x.end||'')}</td><td>${duration(x.start,x.end).toFixed(2)}</td><td>${esc(x.reason)}</td></tr>`).join('')}</tbody></table></div>`}
-function reports(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Reports & KPIs';let k=kpis();$('content').innerHTML=`<div class="welcome"><div><h1>Reliability Reports</h1><div class="muted">Calculated from recorded maintenance events</div></div><button onclick="exportAllExcel()">↓ Export All Data to Excel</button></div><div class="grid three">${stat('MTTR',k.mttr.toFixed(2)+' h','Average completed repair duration')}${stat('MTBF',k.mtbf?k.mtbf.toFixed(2)+' h':'Not enough data','Average operating hours between failures')}${stat('Downtime',k.totalDowntime.toFixed(2)+' h','Breakdown downtime plus downtime register')}</div><div class="notice" style="margin-top:14px">MTBF requires valid operating-hour data for each failure interval. Availability requires planned production hours. PM adherence requires scheduled PM due records.</div><div class="card" style="margin-top:14px"><h3>Complete Excel export</h3><p class="muted">One workbook with separate sheets for KPI Summary, Machine Master, Breakdowns, PM Activities, Downtime, Energy and User Accounts.</p><button onclick="exportAllExcel()">Download complete maintenance workbook (.xlsx)</button></div>`}
+function reports(){if(user.role!=='Admin')return go('myrecords');$('title').textContent='Reports & KPIs';let k=kpis();$('content').innerHTML=`<div class="welcome"><div><h1>Reliability Reports</h1><div class="muted">Calculated from recorded maintenance events</div></div><div class="row"><button class="alt" onclick="exportModuleExcel('compressorReadings')">↓ Compressor Report</button><button onclick="exportAllExcel()">↓ Export All Data to Excel</button></div></div><div class="grid three">${stat('MTTR',k.mttr.toFixed(2)+' h','Average completed repair duration')}${stat('MTBF',k.mtbf?k.mtbf.toFixed(2)+' h':'Not enough data','Average operating hours between failures')}${stat('Downtime',k.totalDowntime.toFixed(2)+' h','Breakdown downtime plus downtime register')}</div><div class="notice" style="margin-top:14px">MTBF requires valid operating-hour data for each failure interval. Availability requires planned production hours. PM adherence requires scheduled PM due records.</div><div class="card" style="margin-top:14px"><h3>Complete Excel export</h3><p class="muted">One workbook with separate sheets for KPI Summary, Machine Master, Breakdowns, PM Activities, Downtime, Energy and User Accounts.</p><button onclick="exportAllExcel()">Download complete maintenance workbook (.xlsx)</button></div>`}
 
 function openMachineSetup(id){
  if(user.role!=='Admin')return;
@@ -995,6 +1049,7 @@ function exportModuleExcel(moduleKey){
   pms:{name:'PM Activities',rows:excelRows(db.pms)},
   downtimes:{name:'Downtime',rows:excelRows(db.downtimes)},
   energy:{name:'Energy',rows:energyConsumptionRows().map(x=>({Date:x.date,Machine:x.machine,Previous_Reading:x.previousReading??'',Current_Reading:x.reading,Unit:x.unit||'kWh',Automatic_Unit_Factor_Wh:x.multiplier,Consumption_Wh:x.consumptionWh??'',Status:x.calculationStatus,Entered_By:x.enteredBy||'',Meter:x.meter||'',Remarks:x.remarks||''}))},
+  compressorReadings:{name:'Compressor Report',rows:compressorReportRows()},
   users:{name:'User Accounts',rows:excelRows(db.users.map(({password,...u})=>u))},
   workorders:{name:'Work Orders',rows:excelRows(db.workorders)}
  };
@@ -1026,6 +1081,7 @@ function exportAllExcel(){
   ['PM Activities',excelRows(db.pms)],
   ['Downtime',excelRows(db.downtimes)],
   ['Energy',energyConsumptionRows().map(x=>({Date:x.date,Machine:x.machine,Previous_Reading:x.previousReading??'',Current_Reading:x.reading,Unit:x.unit||'kWh',Factor:x.multiplier,Consumption_kWh:x.consumptionWh??'',Status:x.calculationStatus,Entered_By:x.enteredBy||''}))],
+  ['Compressor Readings',compressorReportRows()],
   ['Work Orders',excelRows(db.workorders)],
   ['User Accounts',excelRows(db.users.map(({password,...u})=>u))]
  ];
