@@ -88,7 +88,7 @@ const SUPABASE_URL='https://hmsitbnqyrvhgkojitsb.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_FmTkoarctwfr-UKa_pwdqQ_95U-laai';
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 let cloudUser=null,cloudReady=false;
-const COLLECTIONS=['machines','breakdowns','pms','downtimes','energy','workorders','panelmaster','panelgroups','fieldsettings','formtemplates','pmtemplates','assignments','auditlog'];
+const COLLECTIONS=['machines','breakdowns','pms','downtimes','energy','workorders','panelmaster','panelgroups','fieldsettings','formtemplates','pmtemplates','assignments','auditlog','customreadings'];
 const DEFAULT_PANEL_MASTER=[{"id": "PNL-001", "sno": 1, "group": "HT", "name": "HT EB METER (TNEB)", "defaultUnit": "GWh", "measurement": "Energy", "active": true}, {"id": "PNL-002", "sno": 2, "group": "HT", "name": "VCB-I/C", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-003", "sno": 3, "group": "HT", "name": "VCB-0/G -01", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-004", "sno": 4, "group": "HT", "name": "VCB-0/G -02", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-005", "sno": 5, "group": "HT", "name": "VCB 2500KVA-01", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-006", "sno": 6, "group": "Main Feeder", "name": "1A- DIE CASTING M/C PANEL-04", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-007", "sno": 7, "group": "Main Feeder", "name": "1B- UTILITY PANEL-01", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-008", "sno": 8, "group": "Main Feeder", "name": "1C- UTILITY PANEL-03", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-009", "sno": 9, "group": "Main Feeder", "name": "1D- DIE CASTING M/C PANEL-05", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-010", "sno": 10, "group": "Main Feeder", "name": "2A- MACHINE SHOP PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-011", "sno": 11, "group": "Main Feeder", "name": "2B- FIRE HYDRANT", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-012", "sno": 12, "group": "Main Feeder", "name": "2C- DIESEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-013", "sno": 13, "group": "Main Feeder", "name": "2D- QUALITY EQUIPMENT", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-014", "sno": 14, "group": "Main Feeder", "name": "2E- TOOL ROOM", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-015", "sno": 15, "group": "Main Feeder", "name": "3A- CAPACITOR PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-016", "sno": 16, "group": "Main Feeder", "name": "3B- DIE CASTING M/C PANEL-03", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-017", "sno": 17, "group": "Main Feeder", "name": "3C- VACANT", "defaultUnit": "MWh", "measurement": "Energy", "active": false}, {"id": "PNL-018", "sno": 18, "group": "Main Feeder", "name": "4A- PAINT SHOP PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-019", "sno": 19, "group": "Main Feeder", "name": "4B- COMPRESSOR PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-020", "sno": 20, "group": "Main Feeder", "name": "4C- VACANT", "defaultUnit": "MWh", "measurement": "Energy", "active": false}, {"id": "PNL-021", "sno": 21, "group": "Main Feeder", "name": "5A- SOLAR PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-022", "sno": 22, "group": "Main Feeder", "name": "5B- DIE CASTING M/C PANEL-07", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-023", "sno": 23, "group": "Main Feeder", "name": "5C- VACANT", "defaultUnit": "MWh", "measurement": "Energy", "active": false}, {"id": "PNL-024", "sno": 24, "group": "Main Feeder", "name": "6A- TNEB TR-1 INCOMER", "defaultUnit": "GWh", "measurement": "Energy", "active": true}, {"id": "PNL-025", "sno": 25, "group": "Main Feeder", "name": "6B- METERING", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-026", "sno": 26, "group": "Main Feeder", "name": "CAPACITOR BANK", "defaultUnit": "PF", "measurement": "PF", "active": true}, {"id": "PNL-027", "sno": 27, "group": "Main Feeder", "name": "7A- BUS COUPLER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-028", "sno": 28, "group": "Main Feeder", "name": "7B- PLC I/L LOAD MANAGER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-029", "sno": 29, "group": "Old Plant", "name": "8A- 500KVA-1 DG INCOMER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-030", "sno": 30, "group": "Old Plant", "name": "8B- BATTERY CHARGER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-031", "sno": 31, "group": "Old Plant", "name": "9A- 500KVA-2 DG INCOMER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-032", "sno": 32, "group": "Old Plant", "name": "9B- BATTERY CHARGER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-033", "sno": 33, "group": "Old Plant", "name": "10A- 500KVA-3 DG INCOMER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-034", "sno": 34, "group": "Old Plant", "name": "10B- BATTERY CHARGER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-035", "sno": 35, "group": "Old Plant", "name": "11A- DIE CASTING M/C PANEL-01", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-036", "sno": 36, "group": "Old Plant", "name": "11B- DIE CASTING M/C PANEL-02", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-037", "sno": 37, "group": "Old Plant", "name": "11C- VACANT", "defaultUnit": "MWh", "measurement": "Energy", "active": false}, {"id": "PNL-038", "sno": 38, "group": "Old Plant", "name": "12A- DIE CASTING M/C PANEL-06", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-039", "sno": 39, "group": "Old Plant", "name": "12B- BUFFING", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-040", "sno": 40, "group": "Old Plant", "name": "12C- HARMONIC FILTER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-041", "sno": 41, "group": "Old Plant", "name": "13A- 500KVA-3 DG INCOMER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-042", "sno": 42, "group": "Old Plant", "name": "13B- BATTERY CHARGER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-043", "sno": 43, "group": "Old Plant", "name": "14A- 10000 KVA-1 DG INCOMER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-044", "sno": 44, "group": "Old Plant", "name": "14B- BATTERY CHARGER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-045", "sno": 45, "group": "Old Plant", "name": "1A- METERING", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-046", "sno": 46, "group": "Old Plant", "name": "1B- INCOMER-1,2", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-047", "sno": 47, "group": "Old Plant", "name": "1C- VACANT", "defaultUnit": "MWh", "measurement": "Energy", "active": false}, {"id": "PNL-048", "sno": 48, "group": "Old Plant", "name": "1D- RO PLANT", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-049", "sno": 49, "group": "UYT PNL-01", "name": "2A- MLP-1", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-050", "sno": 50, "group": "UYT PNL-01", "name": "2B- MLP-2", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-051", "sno": 51, "group": "UYT PNL-01", "name": "2C- UTILITY PANEL-02", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-052", "sno": 52, "group": "UYT PNL-01", "name": "2D- ETP", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-053", "sno": 53, "group": "UYT PNL-01", "name": "2E- DM WATER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-054", "sno": 54, "group": "UYT PNL-01", "name": "2F- WPP", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-055", "sno": 55, "group": "Utility Panel-02", "name": "UTILITY PANEL-02", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-056", "sno": 56, "group": "Utility Panel-02", "name": "BATTERY AREA", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-057", "sno": 57, "group": "Utility Panel-02", "name": "UPS", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-058", "sno": 58, "group": "Utility Panel-02", "name": "1A- INCOMER FROM LT PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-059", "sno": 59, "group": "Utility Panel-02", "name": "1B- METERING", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-060", "sno": 60, "group": "Utility Panel-02", "name": "1C- CAP BANK-16", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-061", "sno": 61, "group": "Utility Panel-02", "name": "1D- VACANT", "defaultUnit": "MWh", "measurement": "Energy", "active": false}, {"id": "PNL-062", "sno": 62, "group": "Capacitor Panel", "name": "2A- CAP BANK-1", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-063", "sno": 63, "group": "Capacitor Panel", "name": "2B- CAP BANK-4", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-064", "sno": 64, "group": "Capacitor Panel", "name": "2C- CAP BANK-7", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-065", "sno": 65, "group": "Capacitor Panel", "name": "2D- CAP BANK-8", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-066", "sno": 66, "group": "Capacitor Panel", "name": "2E- CAP BANK-14", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-067", "sno": 67, "group": "Capacitor Panel", "name": "3A-", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-068", "sno": 68, "group": "Capacitor Panel", "name": "3B-", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-069", "sno": 69, "group": "Capacitor Panel", "name": "3C-", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-070", "sno": 70, "group": "Capacitor Panel", "name": "3D-", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-071", "sno": 71, "group": "Capacitor Panel", "name": "4A-", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-072", "sno": 72, "group": "Capacitor Panel", "name": "4B-", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-073", "sno": 73, "group": "Capacitor Panel", "name": "4C-", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-074", "sno": 74, "group": "Capacitor Panel", "name": "4D-", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-075", "sno": 75, "group": "SBR Plant", "name": "VCB 2500KVA-02", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-076", "sno": 76, "group": "SBR Plant", "name": "TNEB TR-2 INCOMER", "defaultUnit": "GWh", "measurement": "Energy", "active": true}, {"id": "PNL-077", "sno": 77, "group": "SBR Plant", "name": "SOLAR INCOMER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-078", "sno": 78, "group": "SBR Plant", "name": "UPS PANEL", "defaultUnit": "kWh", "measurement": "Energy", "active": true}, {"id": "PNL-079", "sno": 79, "group": "SBR Plant", "name": "APFC PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-080", "sno": 80, "group": "SBR Plant", "name": "MELTING FURNACE", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-081", "sno": 81, "group": "SBR Plant", "name": "AIR COMPRESSOR", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-082", "sno": 82, "group": "SBR Plant", "name": "PAINT SHOP PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-083", "sno": 83, "group": "SBR Plant", "name": "BUFFING & FG", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-084", "sno": 84, "group": "SBR Plant", "name": "CASTING DIVISION PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-085", "sno": 85, "group": "SBR Plant", "name": "DG INCOMER", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-086", "sno": 86, "group": "SBR Plant", "name": "DG-1-1010KVA-1", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-087", "sno": 87, "group": "SBR Plant", "name": "DG-2-1010KVA-2", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-088", "sno": 88, "group": "SBR Plant", "name": "DG-3-500KVA-1", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-089", "sno": 89, "group": "SBR Plant", "name": "DG-4-500KVA-2", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-090", "sno": 90, "group": "SBR Plant", "name": "CHANGE OVER SWITCH", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-091", "sno": 91, "group": "SBR Plant", "name": "APFC PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-092", "sno": 92, "group": "SBR Plant", "name": "SBR PDC PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-093", "sno": 93, "group": "SBR Plant", "name": "MELTING PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-094", "sno": 94, "group": "SBR Plant", "name": "WASHING MACHINE PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}, {"id": "PNL-095", "sno": 95, "group": "SBR Plant", "name": "MELTING-1 PANEL", "defaultUnit": "MWh", "measurement": "Energy", "active": true}];
 
 const $=id=>document.getElementById(id),today=()=>new Date().toISOString().slice(0,10),nowLocal=()=>{let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,16)},uid=p=>p+'-'+Date.now().toString().slice(-7);
@@ -97,7 +97,7 @@ let db;
 try{db=JSON.parse(localStorage.getItem('dmms_admintech'))||structuredClone(seed)}catch(e){db=structuredClone(seed)}
 // Safe schema migration: preserve existing machine/maintenance records while repairing missing collections/accounts.
 if(!db || typeof db!=='object') db=structuredClone(seed);
-['users','machines','breakdowns','pms','downtimes','energy','workorders','panelmaster','panelgroups','fieldsettings','formtemplates','pmtemplates','assignments','auditlog'].forEach(k=>{if(!Array.isArray(db[k]))db[k]=[]});
+['users','machines','breakdowns','pms','downtimes','energy','workorders','panelmaster','panelgroups','fieldsettings','formtemplates','pmtemplates','assignments','auditlog','customreadings'].forEach(k=>{if(!Array.isArray(db[k]))db[k]=[]});
 // Panel master is a cloud-synchronised collection. Keep the supplied register as the initial Admin seed.
 if(!Array.isArray(db.panelmaster)||!db.panelmaster.length) db.panelmaster=structuredClone(DEFAULT_PANEL_MASTER);
 if(!Array.isArray(db.fieldsettings))db.fieldsettings=[];
@@ -155,7 +155,7 @@ async function persistCloudData(){
  COLLECTIONS.forEach(type=>(db[type]||[]).forEach(item=>{
   if(user.role==='Technician'){
    const owned=item.createdBy===user.id||item.createdBy===cloudUser.id||item.completedBy===user.id||item.enteredBy===user.id||item.assignedTo===user.id||item.technician===user.id;
-   const technicianWritable=['breakdowns','pms','downtimes','energy','assignments'];
+   const technicianWritable=['breakdowns','pms','downtimes','energy','assignments','customreadings'];
    if(!technicianWritable.includes(type)||!owned)return;
   }
   rows.push({record_type:type,record_id:String(item.id),payload:item,created_by:cloudUser.id,updated_at:new Date().toISOString()});
@@ -174,7 +174,7 @@ async function persistCloudData(){
 function resetDemoAccess(){alert('Demo login is disabled. Create/reset accounts in Supabase Authentication.');}
 
 async function logout(){stopScan();try{await supabaseClient.auth.signOut()}catch(e){}cloudUser=null;cloudReady=false;user=null;$('appShell').classList.add('hidden');$('loginScreen').classList.remove('hidden')}
-function buildNav(){let items=user.role==='Admin'?[['dashboard','Maintenance Dashboard'],['reliability','Reliability Dashboard'],['users','User Access Management'],['machines','Machine Master & QR'],['breakdowns','Breakdown Management'],['pm','Preventive Maintenance'],['downtime','Downtime Management'],['energy','Energy Readings'],['fieldconfig','Form Field Requirements'],['builder','Dynamic Form Builder'],['pmtemplates','PM Template Builder'],['assignments','Work Allocation'],['reports','Reports & KPIs'],['scanner','QR Scanner'],['settings','Data / Backup']]:[['scanner','Scan Machine QR'],['myrecords','My Maintenance Records'],['mywork','My Assigned Work'],['energy','Panel Energy Readings']];$('nav').innerHTML=items.map(([p,t])=>`<button data-page="${p}" onclick="go('${p}')">${t}</button>`).join('');$('roleTag').textContent=user.role.toUpperCase();$('userTag').textContent=user.name;$('sideUser').textContent=user.name+' · '+user.role}
+function buildNav(){let items=user.role==='Admin'?[['dashboard','Maintenance Dashboard'],['reliability','Reliability Dashboard'],['users','User Access Management'],['machines','Machine Master & QR'],['breakdowns','Breakdown Management'],['pm','Preventive Maintenance'],['downtime','Downtime Management'],['energy','Energy Readings'],['assignments','Work Allocation'],['reports','Reports & KPIs'],['scanner','QR Scanner'],['settings','Data / Backup']]:[['scanner','Scan Machine QR'],['myrecords','My Maintenance Records'],['mywork','My Assigned Work'],['energy','Panel Energy Readings']];$('nav').innerHTML=items.map(([p,t])=>`<button data-page="${p}" onclick="go('${p}')">${t}</button>`).join('');$('roleTag').textContent=user.role.toUpperCase();$('userTag').textContent=user.name;$('sideUser').textContent=user.name+' · '+user.role}
 function go(p){page=p;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('side').classList.remove('open');render()}
 function stat(l,v,sub){return `<div class="card"><div class="klabel">${l}</div><div class="knum">${v}</div><div class="muted">${sub}</div></div>`}
 function machineOpts(selected=''){return db.machines.map(m=>`<option value="${esc(m.id)}" ${m.id===selected?'selected':''}>${esc(m.id)} — ${esc(m.name)}</option>`).join('')}
@@ -316,37 +316,79 @@ function reports(){if(user.role!=='Admin')return go('myrecords');$('title').text
 function openMachineSetup(id){
  if(user.role!=='Admin')return;
  const m=db.machines.find(x=>x.id===id);if(!m)return;
- $('mtitle').textContent='PM & Energy Setup – '+m.id;
- const cps=(m.pmCheckpoints||[]).join('\n');
- $('mbody').innerHTML=`<form id="machineSetupForm">
- <div class="field"><label>PM checkpoints (one checkpoint per line)</label><textarea name="checkpoints" rows="8" placeholder="Check hydraulic oil level&#10;Inspect oil leakage&#10;Check safety interlocks&#10;Inspect cooling water flow">${esc(cps)}</textarea></div>
- <div class="field"><label><input type="checkbox" name="energyEnabled" ${m.energyEnabled?'checked':''}> Enable daily energy readings for this machine</label></div>
- <div class="field"><label>Default reading unit (optional)</label><select name="energyUnit">${['kWh','MWh','GWh'].map(u=>`<option ${m.energyUnit===u?'selected':''}>${u}</option>`).join('')}</select></div>
- 
- <p class="muted">Technicians will see the configured PM checklist after scanning this machine. Energy entry will appear only when enabled.</p>
- </form>`;
+ $('mtitle').textContent='Machine Configuration – '+m.id;
+ const points=(m.pmPointSettings||[]).length?m.pmPointSettings:(m.pmCheckpoints||[]).map((label,i)=>({id:'PM'+(i+1),label,type:'Pass / Fail',required:true,active:true}));
+ const readings=m.readingPoints||[];
+ $('mbody').innerHTML=`<div class="notice good">Configure everything for this machine in one place. Add or remove PM checklist points and machine readings. Set each item as mandatory or optional.</div>
+ <div class="card" style="margin:10px 0;padding:14px">
+  <h3>1. Preventive Maintenance Checklist</h3>
+  <p class="muted">Add as many PM points as required. Technicians will see these after scanning the machine QR.</p>
+  <div id="machinePMPoints">${points.map((p,i)=>machineConfigRow('pm',p,i)).join('')}</div>
+  <button class="alt" type="button" onclick="addMachineConfigRow('pm')">+ Add PM Point</button>
+ </div>
+ <div class="card" style="margin:10px 0;padding:14px">
+  <h3>2. Machine Readings / Inspection Parameters</h3>
+  <p class="muted">Create any parameter: pressure, temperature, oil level, vibration, cycle count, power, quality value, etc.</p>
+  <div id="machineReadingPoints">${readings.map((p,i)=>machineConfigRow('reading',p,i)).join('')}</div>
+  <button class="alt" type="button" onclick="addMachineConfigRow('reading')">+ Add Reading / Parameter</button>
+ </div>
+ <div class="card" style="margin:10px 0;padding:14px">
+  <h3>3. Energy Meter Configuration</h3>
+  <label><input type="checkbox" id="machineEnergyEnabled" ${m.energyEnabled?'checked':''}> Enable energy readings for this machine</label>
+  <div class="field" style="margin-top:10px"><label>Default energy unit</label><select id="machineEnergyUnit">${['Wh','kWh','MWh','GWh','A','V','kW','PF'].map(u=>`<option ${m.energyUnit===u?'selected':''}>${u}</option>`).join('')}</select></div>
+ </div>
+ <p class="muted">Inactive points are retained for history and can be reactivated later. Mandatory fields are validated when technicians submit readings or PM.</p>`;
  $('mfoot').classList.remove('hidden');
- $('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveMachineSetup('${esc(id)}')">Save Setup</button>`;
+ $('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveMachineSetup('${esc(id)}')">Save Machine Configuration</button>`;
  $('modal').classList.add('show');
 }
+function machineConfigRow(kind,p={},i=0){
+ const isPM=kind==='pm';
+ return `<div class="machine-config-row" data-kind="${kind}" style="border:1px solid var(--line,#dbe3ea);border-radius:10px;padding:10px;margin:8px 0">
+ <div class="formgrid">
+  <div class="field"><label>${isPM?'PM checkpoint':'Parameter / reading name'}</label><input data-prop="label" value="${esc(p.label||'')}" placeholder="${isPM?'e.g. Check hydraulic oil level':'e.g. Hydraulic pressure'}"></div>
+  <div class="field"><label>Input / result type</label><select data-prop="type">${(isPM?['Pass / Fail','OK / Not OK','Yes / No','Number','Text','Dropdown']:['Number','Text','Yes / No','Pass / Fail','Dropdown','Date','Time']).map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></div>
+ </div>
+ <div class="formgrid">
+  <div class="field"><label>Unit (optional)</label><input data-prop="unit" value="${esc(p.unit||'')}" placeholder="bar, °C, mm, rpm"></div>
+  <div class="field"><label>Dropdown options (use | between options)</label><input data-prop="options" value="${esc((p.options||[]).join('|'))}" placeholder="Normal|Abnormal|Not Applicable"></div>
+ </div>
+ <div class="row" style="align-items:center;gap:16px;flex-wrap:wrap">
+  <label><input type="checkbox" data-prop="required" ${p.required!==false?'checked':''}> Mandatory</label>
+  <label><input type="checkbox" data-prop="active" ${p.active!==false?'checked':''}> Active</label>
+  <button class="danger" type="button" onclick="this.closest('.machine-config-row').remove()">Remove</button>
+ </div>
+ </div>`;
+}
+function addMachineConfigRow(kind){
+ const box=$(kind==='pm'?'machinePMPoints':'machineReadingPoints');
+ if(!box)return;box.insertAdjacentHTML('beforeend',machineConfigRow(kind,{required:true,active:true},box.children.length));
+}
+function readMachineConfigRows(id){
+ return [...$(id).querySelectorAll('.machine-config-row')].map((row,i)=>{
+  const get=k=>row.querySelector(`[data-prop="${k}"]`);
+  return {id:(row.dataset.kind==='pm'?'PM':'RD')+(i+1),label:get('label').value.trim(),type:get('type').value,unit:get('unit').value.trim(),options:get('options').value.split('|').map(x=>x.trim()).filter(Boolean),required:get('required').checked,active:get('active').checked};
+ }).filter(x=>x.label);
+}
 function saveMachineSetup(id){
- const m=db.machines.find(x=>x.id===id),f=$('machineSetupForm');if(!m||!f)return;
- const d=new FormData(f);
- m.pmCheckpoints=String(d.get('checkpoints')||'').split('\n').map(x=>x.trim()).filter(Boolean);
- m.energyEnabled=f.elements.energyEnabled.checked;
- m.energyUnit=String(d.get('energyUnit')||'kWh');
-
+ const m=db.machines.find(x=>x.id===id);if(!m)return;
+ m.pmPointSettings=readMachineConfigRows('machinePMPoints');
+ m.pmCheckpoints=m.pmPointSettings.filter(x=>x.active!==false).map(x=>x.label);
+ m.readingPoints=readMachineConfigRows('machineReadingPoints');
+ m.energyEnabled=$('machineEnergyEnabled').checked;
+ m.energyUnit=$('machineEnergyUnit').value;
+ audit('Updated machine configuration','Machine Master',id);
  save();closeModal();machines();
 }
 function openPMChecklist(machineId){
  const m=db.machines.find(x=>x.id===machineId);if(!m)return;
- const cps=m.pmCheckpoints||[];
+ const cps=(m.pmPointSettings||m.pmCheckpoints||[]).filter(x=>typeof x==='string'||x.active!==false);
  if(!cps.length){openForm('pm',machineId);return}
  $('mtitle').textContent='PM Checklist – '+m.name;
  $('mbody').innerHTML=`<form id="technicianPMForm">
  <input type="hidden" name="machine" value="${esc(machineId)}">
  <div class="notice good">Complete every configured checkpoint. Select the result and add observations where needed.</div>
- ${cps.map((cp,i)=>`<div class="card" style="margin:9px 0;padding:12px"><label><b>${i+1}. ${esc(cp)}</b></label><select name="cp_${i}" required><option value="">Select result</option><option>OK</option><option>Not OK</option><option>Not Applicable</option></select><input name="obs_${i}" placeholder="Observation / remarks (optional)" style="margin-top:7px"></div>`).join('')}
+ ${cps.map((cp,i)=>{const label=typeof cp==='string'?cp:cp.label,required=typeof cp==='string'?true:cp.required!==false,type=typeof cp==='string'?'Pass / Fail':cp.type;return `<div class="card" style="margin:9px 0;padding:12px"><label><b>${i+1}. ${esc(label)}</b> ${required?'<span class="required">*</span>':'<span class="muted">(Optional)</span>'}</label>${type==='Number'?`<input name="cp_${i}" type="number" step="any" ${required?'required':''}>`:type==='Text'?`<input name="cp_${i}" ${required?'required':''}>`:`<select name="cp_${i}" ${required?'required':''}><option value="">Select result</option><option>OK</option><option>Not OK</option><option>Not Applicable</option></select>`}<input name="obs_${i}" placeholder="Observation / remarks (optional)" style="margin-top:7px"></div>`}).join('')}
  <div class="field"><label>PM start time</label><input name="pmStart" type="datetime-local" value="${nowLocal()}" required></div>
  <div class="field"><label>PM end time</label><input name="pmEnd" type="datetime-local" value="${nowLocal()}" required></div>
  <div class="field"><label>Overall remarks</label><textarea name="remarks"></textarea></div>
@@ -358,10 +400,28 @@ function openPMChecklist(machineId){
 function saveTechnicianPM(machineId){
  const f=$('technicianPMForm');if(!f.reportValidity())return;
  const m=db.machines.find(x=>x.id===machineId),d=new FormData(f),checks=[];
- (m.pmCheckpoints||[]).forEach((cp,i)=>checks.push({checkpoint:cp,result:d.get('cp_'+i),observation:d.get('obs_'+i)||''}));
+ ((m.pmPointSettings||m.pmCheckpoints||[]).filter(x=>typeof x==='string'||x.active!==false)).forEach((cp,i)=>{const label=typeof cp==='string'?cp:cp.label;checks.push({checkpoint:label,result:d.get('cp_'+i)||'',observation:d.get('obs_'+i)||'',required:typeof cp==='string'?true:cp.required!==false})});
  const failed=checks.some(x=>x.result==='Not OK');
  db.pms.push({id:uid('PM'),machine:machineId,task:'Configured PM checklist',checkpoints:checks,checklist:failed?'Not satisfactory / corrective action required':'Satisfactory',pmStart:d.get('pmStart'),pmEnd:d.get('pmEnd'),remarks:d.get('remarks')||'',status:'Completed',completedBy:user.id,completedAt:new Date().toISOString()});
  save();closeModal();if(user.role==='Technician')go('myrecords');else render();
+}
+function openCustomMachineReading(machineId){
+ const m=db.machines.find(x=>x.id===machineId);if(!m)return;
+ const points=(m.readingPoints||[]).filter(p=>p.active!==false);
+ if(!points.length){alert('No machine reading parameters configured.');return}
+ $('mtitle').textContent='Machine Readings – '+m.name;
+ $('mbody').innerHTML=`<form id="customMachineReadingForm"><input type="hidden" name="machine" value="${esc(machineId)}">
+ <div class="notice good">Enter the configured machine readings. Fields marked * are mandatory.</div>
+ ${points.map((p,i)=>`<div class="card" style="padding:12px;margin:9px 0"><label><b>${esc(p.label)}</b> ${p.required!==false?'<span class="required">*</span>':'<span class="muted">(Optional)</span>'}</label>${p.type==='Dropdown'?`<select name="v_${i}" ${p.required!==false?'required':''}><option value="">Select</option>${(p.options||[]).map(o=>`<option>${esc(o)}</option>`).join('')}</select>`:p.type==='Yes / No'?`<select name="v_${i}" ${p.required!==false?'required':''}><option value="">Select</option><option>Yes</option><option>No</option></select>`:p.type==='Pass / Fail'?`<select name="v_${i}" ${p.required!==false?'required':''}><option value="">Select</option><option>Pass</option><option>Fail</option><option>Not Applicable</option></select>`:p.type==='Date'||p.type==='Time'?`<input name="v_${i}" type="${p.type.toLowerCase()}" ${p.required!==false?'required':''}>`:`<input name="v_${i}" type="${p.type==='Number'?'number':'text'}" step="any" ${p.required!==false?'required':''}>`}${p.unit?`<div class="muted">Unit: ${esc(p.unit)}</div>`:''}<input name="n_${i}" placeholder="Remarks (optional)" style="margin-top:7px"></div>`).join('')}
+ <div class="field"><label>Reading date and time</label><input name="recordedAt" type="datetime-local" value="${nowLocal()}" required></div></form>`;
+ $('mfoot').classList.remove('hidden');$('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Cancel</button><button onclick="saveCustomMachineReading('${esc(machineId)}')">Submit Readings</button>`;$('modal').classList.add('show');
+}
+function saveCustomMachineReading(machineId){
+ const f=$('customMachineReadingForm');if(!f.reportValidity())return;
+ const m=db.machines.find(x=>x.id===machineId),d=new FormData(f),points=(m.readingPoints||[]).filter(p=>p.active!==false);
+ const values=points.map((p,i)=>({parameter:p.label,value:d.get('v_'+i)||'',unit:p.unit||'',remarks:d.get('n_'+i)||'',required:p.required!==false}));
+ db.customreadings.push({id:uid('RDG'),machine:machineId,values,recordedAt:d.get('recordedAt'),enteredBy:user.id,createdBy:user.id,createdAt:new Date().toISOString()});
+ save();closeModal();alert('Machine readings submitted successfully.');if(user.role==='Technician')go('myrecords');
 }
 function energyUnitToKWh(value,unit){
  const factors={kWh:1000,MWh:1000000,GWh:1000000000};
@@ -762,7 +822,7 @@ function lookup(){
  let m=db.machines.find(x=>[x.id,x.assetCode,x.serial].some(v=>norm(v)===norm(id)));
  if(!m && /^PDC-0?1$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-PDC-001');
  if(!m && /^PDC-0?2$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-PDC-002');
- if(!m && /^VMC-0?1$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-MSH-001');if(!m){$('scanResult').innerHTML='<div class="notice bad">Machine not found. Check QR or ask Admin to register it.</div>';return}techMachine=m.id;$('scanResult').innerHTML=`<div class="notice good"><b>${esc(m.name)}</b><br>${esc(m.id)} · ${esc(m.dept)} · ${esc(m.location)}</div><div class="grid two" style="margin-top:12px"><button onclick="openForm('breakdown','${esc(m.id)}')">⚠ Report Breakdown</button><button onclick="openPMChecklist('${esc(m.id)}')">✓ Complete PM</button>${m.energyEnabled?`<button class="alt" onclick="openEnergyEntry('${esc(m.id)}')">⚡ Energy Reading</button>`:''}</div><div class="muted" style="margin-top:10px">Select the maintenance activity to continue.</div>`}
+ if(!m && /^VMC-0?1$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-MSH-001');if(!m){$('scanResult').innerHTML='<div class="notice bad">Machine not found. Check QR or ask Admin to register it.</div>';return}techMachine=m.id;$('scanResult').innerHTML=`<div class="notice good"><b>${esc(m.name)}</b><br>${esc(m.id)} · ${esc(m.dept)} · ${esc(m.location)}</div><div class="grid two" style="margin-top:12px"><button onclick="openForm('breakdown','${esc(m.id)}')">⚠ Report Breakdown</button><button onclick="openPMChecklist('${esc(m.id)}')">✓ Complete PM</button>${m.energyEnabled?`<button class="alt" onclick="openEnergyEntry('${esc(m.id)}')">⚡ Energy Reading</button>`:''}${(m.readingPoints||[]).some(p=>p.active!==false)?`<button class="alt" onclick="openCustomMachineReading('${esc(m.id)}')">＋ Machine Readings</button>`:''}</div><div class="muted" style="margin-top:10px">Select the maintenance activity to continue.</div>`}
 async function startScan(){
  stopScan();
  const st=$('cameraStatus'),box=$('videoBox');
