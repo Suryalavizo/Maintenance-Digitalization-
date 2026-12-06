@@ -417,15 +417,26 @@ async function saveMachineSetup(id){
   alert('Configuration is saved in this browser, but cloud sync failed: '+(e.message||'Please check your internet connection and Supabase permissions.'));
  }
 }
+function pmCheckpointControl(cp,i){
+ const type=typeof cp==='string'?'Pass / Fail':(cp.type||'Pass / Fail');
+ const required=typeof cp==='string'||cp.required!==false,req=required?'required':'';
+ const options=typeof cp==='string'?[]:(cp.options||[]);
+ if(type==='Number')return `<input name="cp_${i}" type="number" step="any" ${req}>`;
+ if(type==='Text')return `<input name="cp_${i}" type="text" ${req}>`;
+ if(type==='Date'||type==='Time')return `<input name="cp_${i}" type="${type.toLowerCase()}" ${req}>`;
+ if(type==='Dropdown')return `<select name="cp_${i}" ${req}><option value="">Select</option>${options.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}</select>`;
+ const opts=type==='Yes / No'?['Yes','No']:type==='OK / Not OK'?['OK','Not OK','Not Applicable']:['Pass','Fail','Not Applicable'];
+ return `<select name="cp_${i}" ${req}><option value="">Select result</option>${opts.map(o=>`<option>${o}</option>`).join('')}</select>`;
+}
 function openPMChecklist(machineId){
  const m=db.machines.find(x=>x.id===machineId);if(!m)return;
  const cps=(m.pmPointSettings||m.pmCheckpoints||[]).filter(x=>typeof x==='string'||x.active!==false);
- if(!cps.length){openForm('pm',machineId);return}
+ if(!cps.length){alert('No PM checklist is configured for this machine. Ask Admin to configure PM points in Machine Master → PM / Energy Setup.');return}
  $('mtitle').textContent='PM Checklist – '+m.name;
  $('mbody').innerHTML=`<form id="technicianPMForm">
  <input type="hidden" name="machine" value="${esc(machineId)}">
- <div class="notice good">Complete every configured checkpoint. Select the result and add observations where needed.</div>
- ${cps.map((cp,i)=>{const label=typeof cp==='string'?cp:cp.label,required=typeof cp==='string'?true:cp.required!==false,type=typeof cp==='string'?'Pass / Fail':cp.type;return `<div class="card" style="margin:9px 0;padding:12px"><label><b>${i+1}. ${esc(label)}</b> ${required?'<span class="required">*</span>':'<span class="muted">(Optional)</span>'}</label>${type==='Number'?`<input name="cp_${i}" type="number" step="any" ${required?'required':''}>`:type==='Text'?`<input name="cp_${i}" ${required?'required':''}>`:`<select name="cp_${i}" ${required?'required':''}><option value="">Select result</option><option>OK</option><option>Not OK</option><option>Not Applicable</option></select>`}<input name="obs_${i}" placeholder="Observation / remarks (optional)" style="margin-top:7px"></div>`}).join('')}
+ <div class="notice good">Complete the Admin-configured PM checklist. Mandatory checkpoints must be completed; optional checkpoints may be left blank.</div>
+ ${cps.map((cp,i)=>{const label=typeof cp==='string'?cp:cp.label,required=typeof cp==='string'?true:cp.required!==false;return `<div class="card" style="margin:9px 0;padding:12px"><label><b>${i+1}. ${esc(label)}</b> ${required?'<span class="required-star">*</span>':'<span class="muted">(Optional)</span>'}</label>${pmCheckpointControl(cp,i)}<input name="obs_${i}" placeholder="Observation / remarks (optional)" style="margin-top:7px"></div>`}).join('')}
  <div class="field"><label>PM start time</label><input name="pmStart" type="datetime-local" value="${nowLocal()}" required></div>
  <div class="field"><label>PM end time</label><input name="pmEnd" type="datetime-local" value="${nowLocal()}" required></div>
  <div class="field"><label>Overall remarks</label><textarea name="remarks"></textarea></div>
@@ -437,9 +448,11 @@ function openPMChecklist(machineId){
 function saveTechnicianPM(machineId){
  const f=$('technicianPMForm');if(!f.reportValidity())return;
  const m=db.machines.find(x=>x.id===machineId),d=new FormData(f),checks=[];
- ((m.pmPointSettings||m.pmCheckpoints||[]).filter(x=>typeof x==='string'||x.active!==false)).forEach((cp,i)=>{const label=typeof cp==='string'?cp:cp.label;checks.push({checkpoint:label,result:d.get('cp_'+i)||'',observation:d.get('obs_'+i)||'',required:typeof cp==='string'?true:cp.required!==false})});
- const failed=checks.some(x=>x.result==='Not OK');
- db.pms.push({id:uid('PM'),machine:machineId,task:'Configured PM checklist',checkpoints:checks,checklist:failed?'Not satisfactory / corrective action required':'Satisfactory',pmStart:d.get('pmStart'),pmEnd:d.get('pmEnd'),remarks:d.get('remarks')||'',status:'Completed',completedBy:user.id,completedAt:new Date().toISOString()});
+ ((m.pmPointSettings||m.pmCheckpoints||[]).filter(x=>typeof x==='string'||x.active!==false)).forEach((cp,i)=>{const label=typeof cp==='string'?cp:cp.label;checks.push({checkpoint:label,result:d.get('cp_'+i)||'',observation:d.get('obs_'+i)||'',required:typeof cp==='string'?true:cp.required!==false,type:typeof cp==='string'?'Pass / Fail':(cp.type||'Pass / Fail')})});
+ const failed=checks.some(x=>['Not OK','Fail'].includes(x.result));
+ const at=new Date().toISOString();
+ db.pms.push({id:uid('PM'),machine:machineId,task:'Configured PM checklist',checkpoints:checks,checklist:failed?'Not satisfactory / corrective action required':'Satisfactory',pmStart:d.get('pmStart'),pmEnd:d.get('pmEnd'),remarks:d.get('remarks')||'',status:'Completed',completedBy:user.id,createdBy:user.id,completedAt:at,updatedAt:at});
+ audit('Technician completed PM checklist','PM',machineId+' · '+checks.length+' checkpoints');
  save();closeModal();if(user.role==='Technician')go('myrecords');else render();
 }
 function openCustomMachineReading(machineId){
@@ -457,7 +470,7 @@ function saveCustomMachineReading(machineId){
  const f=$('customMachineReadingForm');if(!f.reportValidity())return;
  const m=db.machines.find(x=>x.id===machineId),d=new FormData(f),points=(m.readingPoints||[]).filter(p=>p.active!==false);
  const values=points.map((p,i)=>({parameter:p.label,value:d.get('v_'+i)||'',unit:p.unit||'',remarks:d.get('n_'+i)||'',required:p.required!==false}));
- db.customreadings.push({id:uid('RDG'),machine:machineId,values,recordedAt:d.get('recordedAt'),enteredBy:user.id,createdBy:user.id,createdAt:new Date().toISOString()});
+ const at=new Date().toISOString();db.customreadings.push({id:uid('RDG'),machine:machineId,values,recordedAt:d.get('recordedAt'),enteredBy:user.id,createdBy:user.id,createdAt:at,updatedAt:at});audit('Technician submitted machine parameters','Machine Reading',machineId+' · '+values.length+' parameters');
  save();closeModal();alert('Machine readings submitted successfully.');if(user.role==='Technician')go('myrecords');
 }
 function energyUnitToKWh(value,unit){
@@ -534,7 +547,7 @@ function saveEnergyEntry(machineId){
  const delta=prior?currentWh-previousWh:null;
  if(delta!==null&&delta<0){alert('The current cumulative meter reading is lower than the previous reading. Check the meter reset or entry before saving.');return}
  const consumptionWh=delta===null?null:delta;
- db.energy.push({id:uid('EN'),machine:machineId,date,day:Number(date.slice(8,10)),month:Number(date.slice(5,7)),year:Number(date.slice(0,4)),reading,unit,previousReading:prior?prior.reading:null,previousUnit:prior?(prior.unit||'kWh'):null,consumptionWh,meter:d.get('meter')||'',remarks:d.get('remarks')||'',enteredBy:user.id,createdAt:new Date().toISOString()});
+ const at=new Date().toISOString();db.energy.push({id:uid('EN'),machine:machineId,date,day:Number(date.slice(8,10)),month:Number(date.slice(5,7)),year:Number(date.slice(0,4)),reading,unit,previousReading:prior?prior.reading:null,previousUnit:prior?(prior.unit||'kWh'):null,consumptionWh,meter:d.get('meter')||'',remarks:d.get('remarks')||'',enteredBy:user.id,createdBy:user.id,createdAt:at,updatedAt:at});audit('Technician submitted cumulative energy reading','Energy',machineId+' · '+reading+' '+unit);
  save();closeModal();if(user.role==='Technician')go('myrecords');else go('energy');
 }
 function energyPage(){
@@ -883,7 +896,29 @@ function lookup(){
  let m=db.machines.find(x=>[x.id,x.assetCode,x.serial].some(v=>norm(v)===norm(id)));
  if(!m && /^PDC-0?1$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-PDC-001');
  if(!m && /^PDC-0?2$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-PDC-002');
- if(!m && /^VMC-0?1$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-MSH-001');if(!m){$('scanResult').innerHTML='<div class="notice bad">Machine not found. Check QR or ask Admin to register it.</div>';return}techMachine=m.id;$('scanResult').innerHTML=`<div class="notice good"><b>${esc(m.name)}</b><br>${esc(m.id)} · ${esc(m.dept)} · ${esc(m.location)}</div><div class="grid two" style="margin-top:12px"><button onclick="openForm('breakdown','${esc(m.id)}')">⚠ Report Breakdown</button><button onclick="openPMChecklist('${esc(m.id)}')">✓ Complete PM</button>${m.energyEnabled?`<button class="alt" onclick="openEnergyEntry('${esc(m.id)}')">⚡ Energy Reading</button>`:''}${(m.readingPoints||[]).some(p=>p.active!==false)?`<button class="alt" onclick="openCustomMachineReading('${esc(m.id)}')">＋ Machine Readings</button>`:''}</div><div class="muted" style="margin-top:10px">Select the maintenance activity to continue.</div>`}
+ if(!m && /^VMC-0?1$/.test(norm(id)))m=db.machines.find(x=>x.id==='MCH-MSH-001');
+ if(!m){$('scanResult').innerHTML='<div class="notice bad">Machine not found. Check QR or ask Admin to register it.</div>';return}
+ techMachine=m.id;
+ const hasParameters=(m.readingPoints||[]).some(p=>p.active!==false);
+ $('scanResult').innerHTML=`<div class="notice good"><b>${esc(m.name)}</b><br>${esc(m.id)} · ${esc(m.dept)} · ${esc(m.location)}</div>
+ <div class="grid three" style="margin-top:12px">
+  <button onclick="openForm('breakdown','${esc(m.id)}')">⚠ Report Breakdown</button>
+  <button onclick="openPMChecklist('${esc(m.id)}')">✓ Complete PM</button>
+  <button class="alt" onclick="openMachineReadingsMenu('${esc(m.id)}')">＋ Machine Readings</button>
+ </div><div class="muted" style="margin-top:10px">Report machine failures, complete the configured PM checklist, or enter machine readings.</div>`;
+}
+function openMachineReadingsMenu(machineId){
+ const m=db.machines.find(x=>x.id===machineId);if(!m)return;
+ const hasParameters=(m.readingPoints||[]).some(p=>p.active!==false);
+ const hasEnergy=!!m.energyEnabled;
+ $('mtitle').textContent='Machine Readings – '+m.name;
+ $('mbody').innerHTML=`<div class="notice good">Choose the reading category for this machine.</div><div class="grid two" style="margin-top:12px">
+ ${hasEnergy?`<button onclick="closeModal();openEnergyEntry('${esc(machineId)}')">⚡ Energy<br><small>Enter cumulative energy meter reading</small></button>`:'<div class="notice">Energy readings are disabled by Admin for this machine.</div>'}
+ ${hasParameters?`<button class="alt" onclick="closeModal();openCustomMachineReading('${esc(machineId)}')">＋ Parameters<br><small>Enter configured inspection readings</small></button>`:'<div class="notice">No active parameters configured. Ask Admin to add pressure, temperature, vibration, oil level or other readings.</div>'}
+ </div>`;
+ $('mfoot').classList.remove('hidden');$('mfoot').innerHTML=`<button class="alt" onclick="closeModal()">Close</button>`;$('modal').classList.add('show');
+}
+
 async function startScan(){
  stopScan();
  const st=$('cameraStatus'),box=$('videoBox');
